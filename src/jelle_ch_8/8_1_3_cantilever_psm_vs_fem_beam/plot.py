@@ -20,6 +20,10 @@ def import_data(file_name):
     return dictionary
 
 
+def save_figure(fig, file_name):
+    fig.savefig(os.path.join(script_dir, file_name))
+
+
 PSM2D = import_data("PSM2D.csv")
 PSM3D = import_data("PSM3D.csv")
 Literature = import_data("Literature.csv")
@@ -28,7 +32,7 @@ FEM_timoshenko4 = import_data("FEM_timoshenko4node.csv")
 FEM_timoshenko6 = import_data("FEM_timoshenko6node.csv")
 FEM_timoshenko2_lowdeflection = import_data("FEM_timoshenko2node_lowdeflection.csv")
 FEM_timoshenko4_lowdeflection = import_data("FEM_timoshenko4node_lowdeflection.csv")
-FEM_timoshenko6_lowdeflection = import_data("FEM_timoshenko4node_lowdeflection.csv")
+FEM_timoshenko6_lowdeflection = import_data("FEM_timoshenko6node_lowdeflection.csv")
 
 PSM2D["L_ratio"]
 
@@ -40,7 +44,7 @@ Vertical_disp = np.array(PSM2D["Vertical_disp"])
 Horizontal_disp = np.array(PSM2D["Horizontal_disp"])
 Beam_angle = np.array(PSM2D["Beam_angle"])
 
-L_ratios = np.unique_values(L_ratio)
+L_ratios = np.unique(L_ratio)
 fig1, ax1 = plt.subplots(figsize=(4, 4))
 fig2, ax2 = plt.subplots(figsize=(4, 4))
 fig3, ax3 = plt.subplots(figsize=(4, 4))
@@ -246,10 +250,10 @@ ax4.legend(fontsize=12)
 fig4.tight_layout()
 
 
-fig1.savefig("Cantilever_Vertical_disp.pdf")
-fig2.savefig("Cantilever_Horizontal_disp.pdf")
-fig3.savefig("Cantilever_Beam_angle.pdf")
-fig4.savefig("Cantilever_PSM_Force_angle.pdf")
+save_figure(fig1, "Cantilever_Vertical_disp.pdf")
+save_figure(fig2, "Cantilever_Horizontal_disp.pdf")
+save_figure(fig3, "Cantilever_Beam_angle.pdf")
+save_figure(fig4, "Cantilever_PSM_Force_angle.pdf")
 
 
 ax5.plot(
@@ -326,6 +330,7 @@ ax7.set_ylim(0, 3)
 ax7.grid()
 fig7.tight_layout()
 
-fig5.savefig("Cantilever_Vertical_disp_small.pdf")
-fig6.savefig("Cantilever_Horizontal_disp_small.pdf")
-fig7.savefig("Cantilever_Beam_angle_small.pdf")
+save_figure(fig5, "Cantilever_Vertical_disp_small.pdf")
+save_figure(fig6, "Cantilever_Horizontal_disp_small.pdf")
+save_figure(fig7, "Cantilever_Beam_angle_small.pdf")
+plt.close("all")

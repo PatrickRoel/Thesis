@@ -11,8 +11,6 @@ repo_root = os.path.abspath(os.path.join(script_dir, "..", ".."))
 if repo_root not in sys.path:
     sys.path.insert(0, repo_root)
 
-from PSS.particleSystem.ParticleSystem import ParticleSystem
-
 # Model parameters
 C = 100  # [N s/m] damping coefficient
 M_SEGMENT = 4  # [kg] mass of each node
@@ -23,7 +21,7 @@ REL_TOL = 1e-5  # [-] relative error tolerance iterative solver
 MAX_ITER = 1e5  # [-] maximum number of iterations
 
 # Cantilever parameters
-P = 8  # [N] force applied at the end of the cantilever
+P = 1  # [N] force applied at the end of the cantilever
 EI = 100  # [N*m^2] bending stiffness of the cantilever
 L = 5  # [m] length of the cantilever
 L_SIDE = 1  # [m] length of the square side
@@ -63,13 +61,24 @@ def build_cantilever(params):
         elif i < 2 * params["n_row"]:
             xyz_coordinates[i] = [(i - params["n_row"]) * params["L_0"], -L_SIDE, 0]
         elif i < 3 * params["n_row"]:
-            xyz_coordinates[i] = [(i - 2 * params["n_row"]) * params["L_0"], -L_SIDE, L_SIDE]
+            xyz_coordinates[i] = [
+                (i - 2 * params["n_row"]) * params["L_0"],
+                -L_SIDE,
+                L_SIDE,
+            ]
         else:
             xyz_coordinates[i] = [(i - 3 * params["n_row"]) * params["L_0"], 0, L_SIDE]
 
         fixed = i in (0, params["n_row"], 2 * params["n_row"], 3 * params["n_row"])
         initial_conditions.append(
-            [xyz_coordinates[i], np.zeros(3), params["m_segment"], fixed, [0, 0, 0], "point"]
+            [
+                xyz_coordinates[i],
+                np.zeros(3),
+                params["m_segment"],
+                fixed,
+                [0, 0, 0],
+                "point",
+            ]
         )
 
     for i in range(params["n"]):
@@ -77,25 +86,48 @@ def build_cantilever(params):
             connections.append([i, i + 1, params["k"], params["c"]])
             connections.append([i, i + params["n_row"], params["k"], params["c"]])
             connections.append([i, i + 3 * params["n_row"], params["k"], params["c"]])
-            connections.append([i, i + params["n_row"] + 1, params["k_cross"], params["c"]])
-            connections.append([i, i + 3 * params["n_row"] + 1, params["k_cross"], params["c"]])
-            connections.append([i, i + 2 * params["n_row"], params["k_cross"], params["c"]])
-        elif 2 * params["n_row"] - 1 > i > params["n_row"] - 1 or 3 * params["n_row"] - 1 > i > 2 * params["n_row"] - 1:
+            connections.append(
+                [i, i + params["n_row"] + 1, params["k_cross"], params["c"]]
+            )
+            connections.append(
+                [i, i + 3 * params["n_row"] + 1, params["k_cross"], params["c"]]
+            )
+            connections.append(
+                [i, i + 2 * params["n_row"], params["k_cross"], params["c"]]
+            )
+        elif (
+            2 * params["n_row"] - 1 > i > params["n_row"] - 1
+            or 3 * params["n_row"] - 1 > i > 2 * params["n_row"] - 1
+        ):
             connections.append([i, i + 1, params["k"], params["c"]])
             connections.append([i, i + params["n_row"], params["k"], params["c"]])
-            connections.append([i, i + params["n_row"] + 1, params["k_cross"], params["c"]])
-            connections.append([i, i - params["n_row"] + 1, params["k_cross"], params["c"]])
+            connections.append(
+                [i, i + params["n_row"] + 1, params["k_cross"], params["c"]]
+            )
+            connections.append(
+                [i, i - params["n_row"] + 1, params["k_cross"], params["c"]]
+            )
         elif 4 * params["n_row"] - 1 > i > 3 * params["n_row"] - 1:
             connections.append([i, i + 1, params["k"], params["c"]])
-            connections.append([i, i - 3 * params["n_row"] + 1, params["k_cross"], params["c"]])
-            connections.append([i, i - params["n_row"] + 1, params["k_cross"], params["c"]])
-            connections.append([i, i - 2 * params["n_row"], params["k_cross"], params["c"]])
+            connections.append(
+                [i, i - 3 * params["n_row"] + 1, params["k_cross"], params["c"]]
+            )
+            connections.append(
+                [i, i - params["n_row"] + 1, params["k_cross"], params["c"]]
+            )
+            connections.append(
+                [i, i - 2 * params["n_row"], params["k_cross"], params["c"]]
+            )
         elif i == params["n_row"] - 1:
             connections.append([i, i + 3 * params["n_row"], params["k"], params["c"]])
-            connections.append([i, i + 2 * params["n_row"], params["k_cross"], params["c"]])
+            connections.append(
+                [i, i + 2 * params["n_row"], params["k_cross"], params["c"]]
+            )
         elif i == 4 * params["n_row"] - 1:
             connections.append([i, i - params["n_row"], params["k"], params["c"]])
-            connections.append([i, i - 2 * params["n_row"], params["k_cross"], params["c"]])
+            connections.append(
+                [i, i - 2 * params["n_row"], params["k_cross"], params["c"]]
+            )
         else:
             connections.append([i, i - params["n_row"], params["k"], params["c"]])
 
@@ -132,12 +164,18 @@ def centerline_positions(positions, params):
 
 
 def run_simulation(force_angle):
+    from PSS.particleSystem.ParticleSystem import ParticleSystem
+
     params = make_params()
     initial_conditions, connections = build_cantilever(params)
     f_ext = make_external_force(params, force_angle)
 
-    particle_system = ParticleSystem(connections, initial_conditions, params, init_surface=False)
-    t_vector = np.linspace(params["dt"], params["t_steps"] * params["dt"], params["t_steps"])
+    particle_system = ParticleSystem(
+        connections, initial_conditions, params, init_surface=False
+    )
+    t_vector = np.linspace(
+        params["dt"], params["t_steps"] * params["dt"], params["t_steps"]
+    )
     kinetic_energy = []
 
     for step in t_vector:
@@ -146,7 +184,9 @@ def run_simulation(force_angle):
         kinetic_energy.append(np.linalg.norm(velocity * velocity))
 
         if step > 10 and np.max(kinetic_energy[-10:-1]) <= 1e-29:
-            print(f"Kinetic damping PS converged at t={step:.3f} s for force angle {force_angle:g} deg")
+            print(
+                f"Kinetic damping PS converged at t={step:.3f} s for force angle {force_angle:g} deg"
+            )
             break
 
     final_positions = [

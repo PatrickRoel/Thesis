@@ -2,15 +2,13 @@
 requires = [
   "setuptools>=61.0",
   "wheel",
-  "cython",        # pyfe3d has .pyx/.pxd
-  "numpy>=1.20",   # needed at build time for headers
 ]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "jelle_ch_8"
 version = "0.1.0"
-description = "A package for structural fem simulation"
+description = "A package for creating chapter 8 figures"
 readme = "README.md"
 keywords = ["Airborne Wind Energy", "Kites", "Simulation", "Finite Element Method"]
 
@@ -20,9 +18,10 @@ maintainers = [{ name = "Patrick Roeleveld, Jelle Poland" }]
 dependencies = [
   "matplotlib",
   "numpy",
+  "pandas",
   "scipy",
-  "kite_fem",
-  "PSS",
+  "PSS @ git+https://github.com/awegroup/Particle_System_Simulator.git@v1.0.2",
+  "kite_fem @ git+https://github.com/awegroup/kite_fem.git@mass_proportional_regularisation",
 ]
 
 classifiers = [
@@ -34,11 +33,8 @@ classifiers = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.pytest.ini_options]
-addopts = "--cov=kite_fem"
+[tool.setuptools.package-data]
+"jelle_ch_8.cantilever" = ["*.csv"]
 
 [project.optional-dependencies]
 dev = ["pytest", "black", "flake8", "pytest-cov"]
-
-[project.urls]
-Repository = "https://github.com/awegroup/kite_fem.git"
