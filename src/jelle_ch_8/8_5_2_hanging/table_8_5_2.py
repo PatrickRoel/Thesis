@@ -283,6 +283,15 @@ def fmt(value: float, decimals: int = 1) -> str:
     return f"{value:.{decimals}f}"
 
 
+def fmt_signed(value: float, decimals: int = 1) -> str:
+    if np.isnan(value):
+        return "N/A"
+    rounded = round(float(value), decimals)
+    if rounded == 0.0:
+        return f"{0.0:.{decimals}f}"
+    return f"{rounded:+.{decimals}f}"
+
+
 def fmt_force(load_kg: float) -> str:
     return str(int(round(load_kg * GRAVITY)))
 
@@ -291,22 +300,31 @@ def latex_row(label: str, unit: str, values: list[str]) -> str:
     return f"{label} & {unit} & " + " & ".join(values) + r" \\"
 
 
+def latex_case_header_row(label: str, values: list[str]) -> str:
+    cells = []
+    for idx, value in enumerate(values):
+        alignment = "c" if idx == len(values) - 1 else "c|"
+        cells.append(rf"\multicolumn{{2}}{{{alignment}}}{{{value}}}")
+    return f"{label} & & " + " & ".join(cells) + r" \\"
+
+
 def make_latex_table(
     columns: list[ResultColumn],
     metrics_by_label: dict[str, dict],
     timing_by_label: dict[str, float],
 ) -> str:
-    column_labels = [column.label for column in columns]
-    pressures = []
-    center_loads = []
-    tip_loads = []
+    table_cols = "ll|" + "|".join("ll" for _ in FEM_CASES)
+    load_case_labels = [str(case) for case in FEM_CASES]
+    pressure_labels = [
+        rf"${PRESSURE_BAR_BY_FEM_CASE[case]:.2f}\,\unit{{bar}}$"
+        for case in FEM_CASES
+    ]
+    tip_load_labels = [
+        rf"${fmt_force(TIP_LOAD_KG_BY_FEM_CASE[case])}\,\unit{{N}}$"
+        for case in FEM_CASES
+    ]
+    model_labels = ["FEM" if column.model == "fem" else "PSM" for column in columns]
 
-    for column in columns:
-        pressures.append(f"{PRESSURE_BAR_BY_FEM_CASE[column.validation_case]:.2f}")
-        center_loads.append(fmt_force(CENTER_LOAD_KG_BY_FEM_CASE[column.validation_case]))
-        tip_loads.append(fmt_force(TIP_LOAD_KG_BY_FEM_CASE[column.validation_case]))
-
-    table_cols = "l" * (2 + len(columns))
     rows = [
         r"\begin{table}[h]",
         r"\centering",
@@ -315,10 +333,10 @@ def make_latex_table(
         rf"\begin{{tabular}}{{{table_cols}}}",
         r"\hline",
         "",
-        latex_row("Load case", "", column_labels) + r" \hline",
-        latex_row("Pressure", r"{(}$\unit{bar}${)}", pressures),
-        latex_row("Center load", r"{(}$\unit{N}${)}", center_loads),
-        latex_row("Tip load", r"{(}$\unit{N}${)}", tip_loads),
+        latex_case_header_row("Load case", load_case_labels),
+        latex_case_header_row("Pressure", pressure_labels),
+        latex_case_header_row(r"$F_\mathrm{tip}$", tip_load_labels),
+        latex_row("Model", "", model_labels) + r" \hline",
         latex_row(
             "Computational time",
             r"{(}$\unit{min}${)}",
@@ -327,32 +345,50 @@ def make_latex_table(
         latex_row(
             "Trailing-edge error",
             r"{(}$\unit{m}${)}",
-            [fmt(metrics_by_label[column.label]["trailing_edge_error"]) for column in columns],
+            [
+                fmt_signed(metrics_by_label[column.label]["trailing_edge_error"])
+                for column in columns
+            ],
         ),
         latex_row(
             "Span error",
             r"{(}$\unit{m}${)}",
-            [fmt(metrics_by_label[column.label]["span_error"]) for column in columns],
+            [
+                fmt_signed(metrics_by_label[column.label]["span_error"])
+                for column in columns
+            ],
         ),
         latex_row(
             "Tip-center error",
             r"{(}$\unit{m}${)}",
-            [fmt(metrics_by_label[column.label]["tip_center_error"]) for column in columns],
+            [
+                fmt_signed(metrics_by_label[column.label]["tip_center_error"])
+                for column in columns
+            ],
         ),
         latex_row(
             "Trailing-edge error",
             r"{(}$\unit{\%}${)}",
-            [fmt(metrics_by_label[column.label]["trailing_edge_percent"]) for column in columns],
+            [
+                fmt_signed(metrics_by_label[column.label]["trailing_edge_percent"])
+                for column in columns
+            ],
         ),
         latex_row(
             "Span error",
             r"{(}$\unit{\%}${)}",
-            [fmt(metrics_by_label[column.label]["span_percent"]) for column in columns],
+            [
+                fmt_signed(metrics_by_label[column.label]["span_percent"])
+                for column in columns
+            ],
         ),
         latex_row(
             "Tip-center error",
             r"{(}$\unit{\%}${)}",
-            [fmt(metrics_by_label[column.label]["tip_center_percent"]) for column in columns],
+            [
+                fmt_signed(metrics_by_label[column.label]["tip_center_percent"])
+                for column in columns
+            ],
         ),
         latex_row(
             "Average error",

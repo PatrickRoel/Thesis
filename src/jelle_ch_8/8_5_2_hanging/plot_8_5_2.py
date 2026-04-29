@@ -24,6 +24,21 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
 
+def load_plot_styling():
+    import importlib.util
+
+    STYLE_PATH = "/home/jellepoland/ownCloud/phd/code/dissertation_plot_styling.py"
+    spec = importlib.util.spec_from_file_location(
+        "dissertation_plot_styling", STYLE_PATH
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+style = load_plot_styling()
+style.set_plot_style()
+
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
@@ -40,11 +55,55 @@ DESIGN_COLOR = "0.45"
 FEM_COLOR = "#D62728"
 PSS_COLOR = "#1F77B4"
 
-MEASUREMENT_LW = 1.2
-DESIGN_LW = 1.0
-MODEL_LW = 1.2
+MEASUREMENT_LW = 1.6
+DESIGN_LW = 1.6
+MODEL_LW = 1.6
 
-FIGSIZE = (10.5, 10.8)
+VIEWS = ["top", "side", "front"]
+VIEW_TITLES = ["Top view", "Side view", "Front view"]
+
+# Fixed axis limits matching compare.py
+# top/front: y-physical spans -4.75..4.75 (9.5 units) on x-axis
+# side:      x-physical spans -0.25..3.0  (3.25 units) on x-axis
+# all views: z-up spans -0.25..3.0 (3.25 units) on y-axis
+VIEW_X_LIMITS = {
+    "top": (-4.75, 4.75),
+    "side": (-1, 3.0),
+    "front": (-4.75, 4.75),
+}
+VIEW_Y_LIMIT = (-1, 4)
+VIEW_AXIS_LABELS = {
+    "top": ("y [m]", "x [m]"),
+    "side": ("x [m]", "z [m]"),
+    "front": ("y [m]", "z [m]"),
+}
+
+# Width ratios match x-range proportions: top/front = 9.5 units, side = 3.25 units
+# Using [7, 2.5, 7] as in compare.py (approx. 2.8:1:2.8).
+FIG_WIDTH = 14
+FIG_ROW_HEIGHT = 3.0
+# ratio of4.667
+FIG_WIDTH = 9
+FIG_ROW_HEIGHT = FIG_WIDTH / 4.667
+GRID_WIDTH_RATIOS = [7, 3, 7]
+GRID_HSPACE = 0.1
+GRID_WSPACE = 0.1
+
+AXIS_ASPECT = "equal"
+AXIS_ADJUSTABLE = "box"
+GRID_COLOR = "0.88"
+GRID_LW = 0.5
+TICK_LABEL_SIZE = 8
+TITLE_FONT_SIZE = 11
+AXIS_LABEL_FONT_SIZE = 9
+
+LEGEND_LOC = "upper center"
+LEGEND_NCOL = 4
+LEGEND_FRAMEON = False
+LEGEND_FONT_SIZE = 9
+TIGHT_LAYOUT_RECT = [0, 0, 1, 0.97]
+SAVE_BBOX_INCHES = "tight"
+
 SHOW = False
 
 
@@ -382,8 +441,7 @@ def draw_row(
     fem_connectivity: list[tuple[int, int]],
     pss_connectivity: list[tuple[int, int]],
 ) -> None:
-    views = ["top", "side", "front"]
-    for ax, view in zip(axes, views):
+    for ax, view in zip(axes, VIEWS):
         if row.get("measurements"):
             for group, coords in row["measurements"].items():
                 if group == "CAN" or len(coords) == 0:
@@ -484,42 +542,21 @@ def main() -> None:
     # Row 0 (Design Geometry) is kept as a blank placeholder — no data drawn.
     rows[0]["design"] = None
 
-    views = ["top", "side", "front"]
-    titles = ["Top view", "Side view", "Front view"]
-
-    # Fixed axis limits matching compare.py
-    # top/front: y-physical spans −4.75..4.75 (9.5 units) on x-axis
-    # side:      x-physical spans −0.25..3.0  (3.25 units) on x-axis
-    # all views: z-up spans −0.25..3.0 (3.25 units) on y-axis
-    xlims = {
-        "top": (-4.75, 4.75),
-        "side": (-0.25, 3.0),
-        "front": (-4.75, 4.75),
-    }
-    ylim_all = (-0.25, 3.0)
-    axis_labels = {
-        "top": ("y [m]", "x [m]"),
-        "side": ("x [m]", "z [m]"),
-        "front": ("y [m]", "z [m]"),
-    }
-
     n_rows = len(rows)  # 4
 
-    # Width ratios match x-range proportions: top/front = 9.5 units, side = 3.25 units
-    # Using [7, 2.5, 7] as in compare.py (≈ 2.8:1:2.8, close to 9.5/3.25 ≈ 2.92)
-    fig = plt.figure(figsize=(14, n_rows * 3.0))
+    fig = plt.figure(figsize=(FIG_WIDTH, n_rows * FIG_ROW_HEIGHT))
     gs = gridspec.GridSpec(
         n_rows,
-        3,
+        len(VIEWS),
         figure=fig,
-        width_ratios=[7, 2.5, 7],
-        hspace=0.35,
-        wspace=0.3,
+        width_ratios=GRID_WIDTH_RATIOS,
+        hspace=GRID_HSPACE,
+        wspace=GRID_WSPACE,
     )
 
-    axes = np.empty((n_rows, 3), dtype=object)
+    axes = np.empty((n_rows, len(VIEWS)), dtype=object)
     for row_idx in range(n_rows):
-        for col_idx in range(3):
+        for col_idx in range(len(VIEWS)):
             axes[row_idx, col_idx] = fig.add_subplot(gs[row_idx, col_idx])
 
     # Draw data (row 0 is empty because design=None)
@@ -528,36 +565,38 @@ def main() -> None:
 
     # Apply uniform limits, aspect, labels, and tick formatting
     for row_idx, row in enumerate(rows):
-        for col_idx, view in enumerate(views):
+        for col_idx, view in enumerate(VIEWS):
             ax = axes[row_idx, col_idx]
 
-            ax.set_xlim(xlims[view])
-            ax.set_ylim(ylim_all)
-            # datalim keeps the box at the full GridSpec-allocated size so all
-            # rows end up with the same physical height (equal to compare.py).
-            ax.set_aspect("equal", adjustable="datalim")
+            ax.set_xlim(VIEW_X_LIMITS[view])
+            ax.set_ylim(VIEW_Y_LIMIT)
+            # box adjustment preserves the explicit data limits for every row.
+            ax.set_aspect(AXIS_ASPECT, adjustable=AXIS_ADJUSTABLE)
 
-            ax.grid(True, color="0.88", lw=0.5)
-            ax.tick_params(axis="both", labelsize=8)
+            ax.grid(True, color=GRID_COLOR, lw=GRID_LW)
+            ax.tick_params(axis="both", labelsize=TICK_LABEL_SIZE)
             ax.xaxis.set_major_locator(MaxNLocator(integer=True))
             ax.yaxis.set_major_locator(MaxNLocator(integer=True))
 
             # Column title on first row
             if row_idx == 0:
-                ax.set_title(titles[col_idx], fontsize=11)
+                ax.set_title(VIEW_TITLES[col_idx], fontsize=TITLE_FONT_SIZE)
 
             # x-tick labels and x-label only on bottom row
             if row_idx < n_rows - 1:
                 plt.setp(ax.get_xticklabels(), visible=False)
             else:
-                ax.set_xlabel(axis_labels[view][0], fontsize=9)
+                ax.set_xlabel(VIEW_AXIS_LABELS[view][0], fontsize=AXIS_LABEL_FONT_SIZE)
 
             # y-tick labels only on left column; row label on left column
             if col_idx == 0:
-                ax.set_ylabel(f"{row['label']}\n{axis_labels[view][1]}", fontsize=9)
+                ax.set_ylabel(
+                    f"{row['label']}\n{VIEW_AXIS_LABELS[view][1]}",
+                    fontsize=AXIS_LABEL_FONT_SIZE,
+                )
             else:
                 plt.setp(ax.get_yticklabels(), visible=False)
-                ax.set_ylabel(axis_labels[view][1], fontsize=9)
+                ax.set_ylabel(VIEW_AXIS_LABELS[view][1], fontsize=AXIS_LABEL_FONT_SIZE)
 
     handles = [
         Line2D([0], [0], color=DESIGN_COLOR, lw=DESIGN_LW, label="Design geometry"),
@@ -567,14 +606,20 @@ def main() -> None:
         Line2D([0], [0], color=FEM_COLOR, lw=MODEL_LW, label="FEM"),
         Line2D([0], [0], color=PSS_COLOR, lw=MODEL_LW, label="PSS"),
     ]
-    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, fontsize=9)
+    fig.legend(
+        handles=handles,
+        loc=LEGEND_LOC,
+        ncol=LEGEND_NCOL,
+        frameon=LEGEND_FRAMEON,
+        fontsize=LEGEND_FONT_SIZE,
+    )
 
     # tight_layout with a rect that reserves space for the legend strip at the top
-    plt.tight_layout(rect=[0, 0, 1, 0.97])
+    plt.tight_layout(rect=TIGHT_LAYOUT_RECT)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTPUT_PDF, bbox_inches="tight")
-    fig.savefig(OUTPUT_SVG, bbox_inches="tight")
+    fig.savefig(OUTPUT_PDF, bbox_inches=SAVE_BBOX_INCHES)
+    fig.savefig(OUTPUT_SVG, bbox_inches=SAVE_BBOX_INCHES)
     print(f"[plot_8_5_2] wrote {OUTPUT_PDF}")
     print(f"[plot_8_5_2] wrote {OUTPUT_SVG}")
 

@@ -2,20 +2,20 @@
 \centering
 \caption{Absolute and percentage errors of characteristic lengths for the selected static load cases, including computational times.}
 \label{tab:results_8_5_2}
-\begin{tabular}{llllllll}
+\begin{tabular}{ll|ll|ll|ll}
 \hline
 
-Load case &  & 6 FEM & 6 PSS & 9 FEM & 9 PSS & 10 FEM & 10 PSS \\ \hline
-Pressure & {(}$\unit{bar}${)} & 0.25 & 0.25 & 0.25 & 0.25 & 0.25 & 0.25 \\
-Center load & {(}$\unit{N}${)} & 0 & 0 & 0 & 0 & 0 & 0 \\
-Tip load & {(}$\unit{N}${)} & 0 & 0 & 20 & 20 & 49 & 49 \\
-Computational time & {(}$\unit{min}${)} & 9.61 & N/A & 8.05 & 0.02 & 10.43 & 0.19 \\
-Trailing-edge error & {(}$\unit{m}${)} & 0.3 & N/A & 0.6 & 0.7 & 0.6 & 0.6 \\
-Span error & {(}$\unit{m}${)} & 0.9 & N/A & 0.6 & 1.0 & 0.7 & 1.1 \\
-Tip-center error & {(}$\unit{m}${)} & 0.0 & N/A & 0.2 & 0.3 & 0.2 & 0.3 \\
-Trailing-edge error & {(}$\unit{\%}${)} & 3.6 & N/A & 5.8 & 6.4 & 6.1 & 6.1 \\
-Span error & {(}$\unit{\%}${)} & 16.7 & N/A & 8.2 & 13.1 & 8.9 & 13.4 \\
-Tip-center error & {(}$\unit{\%}${)} & 0.6 & N/A & 3.4 & 5.4 & 3.8 & 5.4 \\
-Average error & {(}$\unit{\%}${)} & 6.9 & N/A & 5.8 & 8.3 & 6.3 & 8.3 \\ \hline
+Load case & & \multicolumn{2}{c|}{6} & \multicolumn{2}{c|}{9} & \multicolumn{2}{c}{10} \\
+Pressure & & \multicolumn{2}{c|}{$0.25\,\unit{bar}$} & \multicolumn{2}{c|}{$0.25\,\unit{bar}$} & \multicolumn{2}{c}{$0.25\,\unit{bar}$} \\
+$F_\mathrm{tip}$ & & \multicolumn{2}{c|}{$0\,\unit{N}$} & \multicolumn{2}{c|}{$20\,\unit{N}$} & \multicolumn{2}{c}{$49\,\unit{N}$} \\
+Model &  & FEM & PSM & FEM & PSM & FEM & PSM \\ \hline
+Computational time & {(}$\unit{min}${)} & 9.61 & N/A & 8.05 & 2.11 & 10.43 & 1.43 \\
+Trailing-edge error & {(}$\unit{m}${)} & +0.3 & N/A & +0.6 & +0.6 & +0.6 & +0.6 \\
+Span error & {(}$\unit{m}${)} & +0.9 & N/A & +0.6 & +1.2 & +0.7 & +0.9 \\
+Tip-center error & {(}$\unit{m}${)} & 0.0 & N/A & +0.2 & +0.3 & +0.2 & +0.3 \\
+Trailing-edge error & {(}$\unit{\%}${)} & +3.6 & N/A & +5.8 & +6.1 & +6.1 & +6.1 \\
+Span error & {(}$\unit{\%}${)} & +16.7 & N/A & +8.2 & +15.8 & +8.9 & +11.1 \\
+Tip-center error & {(}$\unit{\%}${)} & +0.6 & N/A & +3.4 & +6.4 & +3.8 & +5.4 \\
+Average error & {(}$\unit{\%}${)} & 6.9 & N/A & 5.8 & 9.4 & 6.3 & 7.6 \\ \hline
 \end{tabular}
 \end{table}

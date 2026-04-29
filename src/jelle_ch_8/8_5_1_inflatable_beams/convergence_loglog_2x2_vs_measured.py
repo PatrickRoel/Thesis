@@ -55,8 +55,26 @@ CASES = [
 ]
 
 
+def load_plot_styling():
+    import importlib.util
+
+    STYLE_PATH = "/home/jellepoland/ownCloud/phd/code/dissertation_plot_styling.py"
+    spec = importlib.util.spec_from_file_location(
+        "dissertation_plot_styling", STYLE_PATH
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+style = load_plot_styling()
+style.set_plot_style()
+
+
 def load_measured_csv(filename: str) -> tuple[np.ndarray, np.ndarray]:
-    data = np.genfromtxt(os.path.join(SCRIPT_DIR, filename), delimiter=",", skip_header=1)
+    data = np.genfromtxt(
+        os.path.join(SCRIPT_DIR, filename), delimiter=",", skip_header=1
+    )
     if data.ndim == 1:
         data = data.reshape(1, -1)
     measured_response = data[:, 0]
@@ -199,7 +217,9 @@ def format_axes(ax, quantity: str):
     ax.tick_params(labelsize=10)
 
 
-def case_legend_title(case: dict, quantity: str, data: dict, subfigure_label: str) -> str:
+def case_legend_title(
+    case: dict, quantity: str, data: dict, subfigure_label: str
+) -> str:
     d_mm = int(round(case["diameter"] * 1000))
     p = case["pressure"]
     loads = data["loads"]
@@ -252,7 +272,7 @@ def plot_quantity_results(results: dict, quantity: str):
                 label="Partial convergence",
             )
 
-        ax.set_ylabel("Relative error (%)")
+        ax.set_ylabel(r"Relative error ($\%$)")
         ax.set_xlabel("Number of elements")
         format_axes(ax, quantity)
         ax.legend(
@@ -263,10 +283,10 @@ def plot_quantity_results(results: dict, quantity: str):
         )
 
     quantity_title = "Bending" if quantity == "bending" else "Torsion"
-    fig.suptitle(
-        f"{quantity_title}: mean FEM error over measured load cases",
-        fontsize=11,
-    )
+    # fig.suptitle(
+    #     f"{quantity_title}: mean FEM error over measured load cases",
+    #     fontsize=11,
+    # )
     fig.tight_layout()
     output_path = os.path.join(
         SCRIPT_DIR, f"convergence_loglog_2x2_vs_measured_{quantity}.pdf"

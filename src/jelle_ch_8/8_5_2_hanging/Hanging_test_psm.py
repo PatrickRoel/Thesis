@@ -55,14 +55,14 @@ STRUC_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_psm.yaml"
 
 # PSS integration / linear solve settings
 PSS_DT = 0.0005
-PSS_T_STEPS = 5000
+PSS_T_STEPS = 10000
 PSS_ABS_TOL = 1e-50
 PSS_REL_TOL = 1e-5
 PSS_MAX_ITER = 500
 
 # Kinetic-damping convergence criterion:
 # mean of the last SETTLE_WINDOW kinetic-energy values must be <= CONVERGENCE_TOL.
-CONVERGENCE_TOL = 5e-4
+CONVERGENCE_TOL = 1e-5  # 5e-4 is nicer
 SETTLE_WINDOW = 10
 SYMMETRY_TOL = 1e-5
 

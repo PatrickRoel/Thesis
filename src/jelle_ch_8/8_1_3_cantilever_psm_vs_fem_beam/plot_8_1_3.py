@@ -34,6 +34,10 @@ def load_plot_styling():
     return module
 
 
+style = load_plot_styling()
+style.set_plot_style()
+
+
 def import_data(file_name):
     path = os.path.join(SCRIPT_DIR, file_name)
     return pd.read_csv(path)
@@ -227,18 +231,18 @@ def create_psm_vs_fem_cantilever_beam_result(style):
     fig, axes = plt.subplots(
         2,
         2,
-        figsize=(8, 7),
+        figsize=(10, 7),
         constrained_layout=True,
     )
     ax_mattiasson, ax_vertical = axes[0]
     ax_horizontal, ax_angle = axes[1]
 
-    ax_vertical.set_ylim(0, 3.5)
-    ax_vertical.set_xlim(0, 0.6)
-    ax_horizontal.set_ylim(0, 3.5)
-    ax_horizontal.set_xlim(0, 0.25)
-    ax_angle.set_ylim(0, 3.5)
-    ax_angle.set_xlim(0, 90)
+    ax_vertical.set_ylim(0, 2.5)
+    ax_vertical.set_xlim(0, 0.5)
+    ax_horizontal.set_ylim(0, 2.5)
+    ax_horizontal.set_xlim(0, 0.2)
+    ax_angle.set_ylim(0, 2.5)
+    ax_angle.set_xlim(0, 45)
 
     plot_mattiasson_panel(ax_mattiasson)
     plot_cantilever_response(

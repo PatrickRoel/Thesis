@@ -28,6 +28,27 @@ from kite_fem.FEMStructure import FEM_structure
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
+
+def load_plot_styling():
+    import importlib.util
+
+    STYLE_PATH = "/home/jellepoland/ownCloud/phd/code/dissertation_plot_styling.py"
+    spec = importlib.util.spec_from_file_location(
+        "dissertation_plot_styling", STYLE_PATH
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+style = load_plot_styling()
+style.set_plot_style()
+
+BREUKELS_COLOR = "#0072B2"
+MEASUREMENT_COLOR = "#D55E00"
+FEM_COLOR = "black"
+FEM_MARKER = "x"
+
 # Breukels constants
 C1, C2, C3, C4 = 6582.82, -272.43, 40852.38, 14.31
 C5, C6, C7, C8 = 271865251.42, 215.93, 14021.79, -589.05
@@ -207,37 +228,30 @@ def plot_case(ax_bending, ax_torsion, case: dict):
     ax_bending.plot(
         v_line * 1000,
         F_line,
-        color="black",
+        color=BREUKELS_COLOR,
         linewidth=1.6,
         label="Breukels polynomial",
     )
+    fem_deflections = np.concatenate(
+        [np.asarray(deflection_points), np.asarray(collapse_deflections)]
+    )
+    fem_forces = np.concatenate([np.asarray(force_points), np.asarray(collapse_forces)])
     ax_bending.scatter(
-        deflection_points,
-        force_points,
-        marker="+",
-        color=case["color"],
-        s=70,
-        linewidths=1.5,
+        fem_deflections,
+        fem_forces,
+        marker=FEM_MARKER,
+        color=FEM_COLOR,
+        s=55,
+        linewidths=1.4,
         zorder=10,
         label="FEM",
     )
-    if collapse_deflections:
-        ax_bending.scatter(
-            collapse_deflections,
-            collapse_forces,
-            marker="x",
-            color=case["color"],
-            s=50,
-            linewidths=1.4,
-            zorder=11,
-            label="FEM flagged collapsed",
-        )
     ax_bending.scatter(
         measured_bending_x,
         measured_bending_y,
         marker="o",
         facecolors="none",
-        edgecolors="black",
+        edgecolors=MEASUREMENT_COLOR,
         s=34,
         linewidths=1.0,
         zorder=12,
@@ -247,15 +261,15 @@ def plot_case(ax_bending, ax_torsion, case: dict):
     ax_torsion.plot(
         phi_line,
         T_line,
-        color="black",
+        color=BREUKELS_COLOR,
         linewidth=1.6,
         label="Breukels polynomial",
     )
     ax_torsion.scatter(
         rotation_points,
         torsion_moments,
-        marker="x",
-        color=case["color"],
+        marker=FEM_MARKER,
+        color=FEM_COLOR,
         s=55,
         linewidths=1.4,
         zorder=10,
@@ -266,16 +280,14 @@ def plot_case(ax_bending, ax_torsion, case: dict):
         measured_torsion_y,
         marker="o",
         facecolors="none",
-        edgecolors="black",
+        edgecolors=MEASUREMENT_COLOR,
         s=34,
         linewidths=1.0,
         zorder=12,
         label="Measured",
     )
 
-    title = rf"{case['sub']} $d={d_mm}\,$mm, $p={p}\,$bar"
-    ax_bending.set_title(title, fontsize=10)
-    ax_torsion.set_title(title, fontsize=10)
+    legend_title = rf"{case['sub']} $d={d_mm}\,$mm, $p={p}\,$bar"
 
     all_deflections = np.concatenate(
         [
@@ -294,12 +306,14 @@ def plot_case(ax_bending, ax_torsion, case: dict):
         np.concatenate([phi_line, rotation_points, measured_torsion_x]),
         np.concatenate([T_line, torsion_moments, measured_torsion_y]),
     )
+    return legend_title
 
 
 fig, axes = plt.subplots(2, 2, figsize=(9, 7), sharex=False, sharey=False)
 
+legend_titles = []
 for column, case in enumerate(CASES):
-    plot_case(axes[0, column], axes[1, column], case)
+    legend_titles.append(plot_case(axes[0, column], axes[1, column], case))
 
 for ax in axes[0, :]:
     ax.set_xlabel(r"Tip deflection $\delta_\mathrm{tip}$ (mm)")
@@ -311,7 +325,13 @@ for ax in axes[1, :]:
 
 for i, ax in enumerate(axes.flat):
     ax.grid(True, color="grey", alpha=0.45)
-    ax.legend(fontsize=8, loc="best")
+    legend_title = legend_titles[i % len(CASES)]
+    ax.legend(
+        fontsize=8,
+        loc="best",
+        title=legend_title,
+        title_fontsize=8,
+    )
     ax.tick_params(labelsize=10)
 
     if i == 2:

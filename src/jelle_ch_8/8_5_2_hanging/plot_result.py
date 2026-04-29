@@ -22,7 +22,7 @@ import yaml
 # Settings
 # ---------------------------------------------------------------------------
 
-MODEL = "fem"  # "psm" or "fem"
+MODEL = "psm"  # "psm" or "fem"
 LOAD_CASE = 3
 SHOW = True
 
@@ -159,6 +159,144 @@ def fem_initial_map_from_result(data) -> dict[int, np.ndarray] | None:
 
 
 # ---------------------------------------------------------------------------
+# PSM line deformation reporting
+# ---------------------------------------------------------------------------
+
+
+def _element_dict(cfg: dict, section: str) -> dict:
+    table = cfg.get(section, {})
+    headers = table.get("headers", [])
+    data_headers = headers[1:]
+    return {row[0]: dict(zip(data_headers, row[1:])) for row in table.get("data", [])}
+
+
+def _saved_l0(data, spring_indices: list[int], fallback: float) -> float:
+    if "l0_arr" not in data.files:
+        return fallback
+    l0_arr = np.asarray(data["l0_arr"], dtype=float)
+    if not spring_indices or max(spring_indices) >= len(l0_arr):
+        return fallback
+    return float(l0_arr[spring_indices].sum())
+
+
+def psm_line_definitions(cfg: dict, data) -> list[dict]:
+    """Return physical PSM lines in YAML node-id space.
+
+    Pulleys are represented by one physical line with a three-node path
+    ``ci-cj-ck``. The underlying PSM model stores those as two spring-damper
+    entries, so their saved rest lengths are summed here.
+    """
+    line_defs = []
+    spring_idx = 0
+
+    wing_elements = _element_dict(cfg, "wing_elements")
+    for conn_name, ci, cj in cfg.get("wing_connections", {}).get("data", []):
+        element = wing_elements[conn_name]
+        fallback_l0 = float(element["l0"])
+        line_defs.append(
+            {
+                "name": str(conn_name),
+                "section": "wing",
+                "linktype": str(element.get("linktype", "")).lower(),
+                "nodes": [int(ci), int(cj)],
+                "l0": _saved_l0(data, [spring_idx], fallback_l0),
+            }
+        )
+        spring_idx += 1
+
+    bridle_elements = _element_dict(cfg, "bridle_elements")
+    for conn_data in cfg.get("bridle_connections", {}).get("data", []):
+        conn_name = conn_data[0]
+        element = bridle_elements[conn_name]
+        fallback_l0 = float(element["l0"])
+        linktype = str(element.get("linktype", "")).lower()
+        nodes = [int(node_id) for node_id in conn_data[1:]]
+
+        if len(nodes) == 3:
+            spring_indices = [spring_idx, spring_idx + 1]
+            spring_idx += 2
+        else:
+            spring_indices = [spring_idx]
+            spring_idx += 1
+
+        line_defs.append(
+            {
+                "name": str(conn_name),
+                "section": "bridle",
+                "linktype": linktype,
+                "nodes": nodes,
+                "l0": _saved_l0(data, spring_indices, fallback_l0),
+            }
+        )
+
+    return line_defs
+
+
+def _path_length(coord_map: dict[int, np.ndarray], node_ids: list[int]) -> float:
+    missing = [node_id for node_id in node_ids if node_id not in coord_map]
+    if missing:
+        raise KeyError(f"Missing node coordinates for line path nodes: {missing}")
+    return float(
+        sum(
+            np.linalg.norm(coord_map[id1] - coord_map[id2])
+            for id1, id2 in zip(node_ids, node_ids[1:])
+        )
+    )
+
+
+def print_psm_line_deformation_stats(
+    cfg: dict, data, final_map: dict[int, np.ndarray]
+) -> None:
+    records_by_name: dict[str, list[dict]] = {}
+    for line_def in psm_line_definitions(cfg, data):
+        current_length = _path_length(final_map, line_def["nodes"])
+        rest_length = float(line_def["l0"])
+        delta_length = current_length - rest_length
+        strain = delta_length / rest_length if rest_length != 0.0 else np.nan
+
+        record = {
+            **line_def,
+            "length": current_length,
+            "delta_length": delta_length,
+            "strain": strain,
+        }
+        records_by_name.setdefault(line_def["name"], []).append(record)
+
+    print("[plot_result] PSM line elongation/contraction statistics")
+    print("[plot_result]   signed values: + elongation, - contraction")
+    print(
+        "[plot_result]   pulleys use total path length "
+        "(ci-cj + cj-ck), not individual spring halves"
+    )
+    print(
+        "[plot_result]   "
+        f"{'line':<12} {'n':>2} {'type':<21} "
+        f"{'min_dL[m]':>11} {'max_dL[m]':>11} {'mean_dL[m]':>12} "
+        f"{'min[%]':>9} {'max[%]':>9} {'mean[%]':>9}"
+    )
+
+    for name, records in records_by_name.items():
+        delta_lengths = np.array([record["delta_length"] for record in records])
+        strains = np.array([record["strain"] for record in records]) * 100.0
+        types = {
+            f"{record['section']}/{record['linktype'] or 'unknown'}"
+            for record in records
+        }
+        type_label = sorted(types)[0] if len(types) == 1 else "mixed"
+
+        print(
+            "[plot_result]   "
+            f"{name:<12} {len(records):>2d} {type_label:<21} "
+            f"{delta_lengths.min():>11.6f} "
+            f"{delta_lengths.max():>11.6f} "
+            f"{delta_lengths.mean():>12.6f} "
+            f"{strains.min():>9.3f} "
+            f"{strains.max():>9.3f} "
+            f"{strains.mean():>9.3f}"
+        )
+
+
+# ---------------------------------------------------------------------------
 # Plotting
 # ---------------------------------------------------------------------------
 
@@ -256,6 +394,8 @@ def main():
     print(f"[plot_result] source: {result_path}")
     if converged is not None:
         print(f"[plot_result] converged: {converged}")
+    if model == "psm":
+        print_psm_line_deformation_stats(cfg, data, final_map)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = RESULTS_DIR / f"{model}_load_case_{LOAD_CASE}_result.png"
