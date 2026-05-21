@@ -25,6 +25,15 @@ import numpy as np
 import yaml
 from matplotlib.lines import Line2D
 
+ASKITE_SRC = Path("/home/jellepoland/ownCloud/phd/code/ASKITE/src")
+if ASKITE_SRC.exists():
+    sys.path.insert(0, str(ASKITE_SRC))
+
+try:
+    from kitesim import read_struc_geometry_yaml_level_2
+except ImportError:
+    read_struc_geometry_yaml_level_2 = None
+
 
 def load_plot_styling():
     import importlib.util
@@ -47,28 +56,35 @@ style.set_plot_style()
 # ---------------------------------------------------------------------------
 
 FIGSIZE = (9.0, 4.6)
-VIEW_ELEVATION = 20
-VIEW_AZIMUTH = -120
-LINEWIDTH_WING = 1.4
+VIEW_ELEVATION = 15
+VIEW_AZIMUTH = -160
+LINEWIDTH_WING = 0.7
+LINEWIDTH_LE = 5.0 * LINEWIDTH_WING
+LINEWIDTH_STRUT = 3.0 * LINEWIDTH_WING
 LINEWIDTH_BRIDLE = 0.75
-NODE_SIZE = 9
-FIXED_NODE_SIZE = 48
-FIXED_NODE_LABEL_SIZE = 7
-AXIS_LABEL_SIZE = 8
+LINEWIDTH_PULLEY = LINEWIDTH_BRIDLE
+LINEWIDTH_BAR = 1.8
+NODE_SIZE = 0.5
+PULLEY_NODE_SIZE = 9
+FIXED_NODE_SIZE = 18
 TITLE_SIZE = 10
 LEGEND_FONT_SIZE = 8
 
 PSM_TITLE = "PSM initial state"
+PSM_UNRELAXED_TITLE = "PSM unrelaxed initial geometry"
 FEM_TITLE = "FEM initial state"
 
 COLORS = {
-    "leading edge": "#E69F00",
-    "struts": "#0072B2",
-    "trailing edge": "#009E73",
-    "diagonals": "#CC79A7",
+    "leading edge": "black",
+    "struts": "black",
+    "trailing edge": "#0072B2",
+    "diagonals": "#0072B2",
+    "wing": "#0072B2",
     "bridles": "0.45",
-    "nodes": "0.20",
-    "fixed": "#D55E00",
+    "pulley lines": "red",
+    "pulley nodes": "#0072B2",
+    "nodes": "red",
+    "bar": "#E377C2",
 }
 
 # Mirrors FIXED_NODES in Hanging_test_fem.py.
@@ -90,12 +106,15 @@ FEM_RESULTS_DIR = PROCESSED_DATA_DIR / "fem_results"
 PSM_RESULTS_DIR = PROCESSED_DATA_DIR / "psm_results"
 
 FEM_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_fem.yaml"
-PSM_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_psm.yaml"
+# PSM_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_psm.yaml"
+PSM_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_psm_18_05_2026.yaml"
 FEM_INITIAL_PATH = FEM_RESULTS_DIR / "initial.npz"
 PSM_INITIAL_PATH = PSM_RESULTS_DIR / "load_case_1.npz"
 
 OUTPUT_PDF = RESULTS_DIR / "plot_initial_fem_psm.pdf"
 OUTPUT_SVG = RESULTS_DIR / "plot_initial_fem_psm.svg"
+OUTPUT_UNRELAXED_PDF = RESULTS_DIR / "plot_initial_fem_psm_unrelaxed.pdf"
+OUTPUT_UNRELAXED_SVG = RESULTS_DIR / "plot_initial_fem_psm_unrelaxed.svg"
 
 
 # ---------------------------------------------------------------------------
@@ -112,6 +131,16 @@ def load_npz(path: Path):
     if not path.exists():
         return None
     return np.load(path, allow_pickle=True)
+
+
+_FEM_LEVEL2_CACHE = None
+
+
+def load_fem_level2_data(fem_cfg: dict):
+    global _FEM_LEVEL2_CACHE
+    if _FEM_LEVEL2_CACHE is None and read_struc_geometry_yaml_level_2 is not None:
+        _FEM_LEVEL2_CACHE = read_struc_geometry_yaml_level_2.main(fem_cfg)
+    return _FEM_LEVEL2_CACHE
 
 
 def coords_from_yaml_indexed_by_id(cfg: dict) -> np.ndarray:
@@ -143,26 +172,46 @@ def load_fem_initial_coords(fem_cfg: dict) -> np.ndarray:
     data = load_npz(FEM_INITIAL_PATH)
     if data is not None and "coords_current" in data.files:
         return np.asarray(data["coords_current"], dtype=float).reshape((-1, 3))
+    level2_data = load_fem_level2_data(fem_cfg)
+    if level2_data is not None:
+        print(
+            f"[plot_initial_fem_psm] missing {FEM_INITIAL_PATH.name}; "
+            "using generated FEM level-2 coordinates"
+        )
+        return np.asarray(level2_data[0], dtype=float).reshape((-1, 3))
     print(f"[plot_initial_fem_psm] missing {FEM_INITIAL_PATH.name}; using FEM YAML")
     return coords_from_yaml_indexed_by_id(fem_cfg)
+
+
+def psm_fixed_nodes_from_data_or_yaml(psm_cfg: dict, data) -> list[int]:
+    if data is not None and "fixed_nodes" in data.files:
+        return [int(idx) for idx in np.asarray(data["fixed_nodes"]).ravel()]
+    return [int(idx) - 1 for idx in psm_cfg.get("fixed_point_indices", [])]
 
 
 def load_psm_initial_coords(psm_cfg: dict) -> tuple[np.ndarray, list[int]]:
     data = load_npz(PSM_INITIAL_PATH)
     if data is not None and "coords_initial" in data.files:
         coords = np.asarray(data["coords_initial"], dtype=float).reshape((-1, 3))
-        if "fixed_nodes" in data.files:
-            fixed_nodes = [int(idx) for idx in np.asarray(data["fixed_nodes"]).ravel()]
-        else:
-            fixed_nodes = [
-                int(idx) - 1 for idx in psm_cfg.get("fixed_point_indices", [])
-            ]
-        return coords, fixed_nodes
+        return coords, psm_fixed_nodes_from_data_or_yaml(psm_cfg, data)
 
     print(f"[plot_initial_fem_psm] missing {PSM_INITIAL_PATH.name}; using PSM YAML")
     coords = coords_from_psm_yaml_zero_based(psm_cfg)
-    fixed_nodes = [int(idx) - 1 for idx in psm_cfg.get("fixed_point_indices", [])]
-    return coords, fixed_nodes
+    return coords, psm_fixed_nodes_from_data_or_yaml(psm_cfg, data)
+
+
+def load_psm_unrelaxed_coords(psm_cfg: dict) -> tuple[np.ndarray, list[int]]:
+    data = load_npz(PSM_INITIAL_PATH)
+    if data is not None and "coords_unrelaxed" in data.files:
+        coords = np.asarray(data["coords_unrelaxed"], dtype=float).reshape((-1, 3))
+        return coords, psm_fixed_nodes_from_data_or_yaml(psm_cfg, data)
+
+    print(
+        f"[plot_initial_fem_psm] missing coords_unrelaxed in "
+        f"{PSM_INITIAL_PATH.name}; using PSM YAML"
+    )
+    coords = coords_from_psm_yaml_zero_based(psm_cfg)
+    return coords, psm_fixed_nodes_from_data_or_yaml(psm_cfg, data)
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +228,28 @@ def add_segment(
     connectivity.setdefault(group, []).append((int(id1), int(id2)))
 
 
-def fem_connectivity_by_group(cfg: dict) -> dict[str, list[tuple[int, int]]]:
+def add_pulley_features(
+    connectivity: dict[str, list[tuple[int, int]]],
+    bridle_connection_rows: list,
+    *,
+    index_offset: int,
+) -> None:
+    for row in bridle_connection_rows:
+        if len(row) != 4:
+            continue
+        ci, cj, ck = (int(value) + index_offset for value in row[1:])
+        add_segment(connectivity, "pulley lines", ci, cj)
+        add_segment(connectivity, "pulley lines", cj, ck)
+        connectivity.setdefault("__pulley_nodes__", []).append((cj, cj))
+
+
+def normalized_pair(id1: int, id2: int) -> tuple[int, int]:
+    id1 = int(id1)
+    id2 = int(id2)
+    return (id1, id2) if id1 <= id2 else (id2, id1)
+
+
+def fem_connectivity_by_group_from_yaml(cfg: dict) -> dict[str, list[tuple[int, int]]]:
     connectivity: dict[str, list[tuple[int, int]]] = {}
 
     for row in cfg.get("strut_tubes", {}).get("data", []):
@@ -192,10 +262,67 @@ def fem_connectivity_by_group(cfg: dict) -> dict[str, list[tuple[int, int]]]:
     for row in cfg.get("leading_edge_tubes", {}).get("data", []):
         add_segment(connectivity, "leading edge", row[1], row[2])
 
+    wing_rows = cfg.get("wing_particles", {}).get("data", [])
+    wing_pairs = [
+        (int(le_row[0]), int(te_row[0]))
+        for le_row, te_row in zip(wing_rows[0::2], wing_rows[1::2])
+    ]
+    for (_, te1), (_, te2) in zip(wing_pairs[:-1], wing_pairs[1:]):
+        add_segment(connectivity, "trailing edge", te1, te2)
+    for (le1, te1), (le2, te2) in zip(wing_pairs[:-1], wing_pairs[1:]):
+        add_segment(connectivity, "diagonals", le1, te2)
+        add_segment(connectivity, "diagonals", te1, le2)
+
     for row in cfg.get("bridle_connections", {}).get("data", []):
         ids = [int(value) for value in row[1:]]
         for id1, id2 in zip(ids[:-1], ids[1:]):
             add_segment(connectivity, "bridles", id1, id2)
+    add_pulley_features(
+        connectivity, cfg.get("bridle_connections", {}).get("data", []), index_offset=0
+    )
+
+    return connectivity
+
+
+def fem_connectivity_by_group(cfg: dict) -> dict[str, list[tuple[int, int]]]:
+    level2_data = load_fem_level2_data(cfg)
+    if level2_data is None:
+        return fem_connectivity_by_group_from_yaml(cfg)
+
+    strut_sections = level2_data[8]
+    kite_connectivity_arr = level2_data[10]
+    bridle_connectivity_arr = level2_data[11]
+    n_wing_connections = len(kite_connectivity_arr) - len(bridle_connectivity_arr)
+
+    leading_edge_pairs: set[tuple[int, int]] = set()
+    strut_pairs: set[tuple[int, int]] = set()
+
+    for row, section in zip(cfg.get("strut_tubes", {}).get("data", []), strut_sections):
+        name = str(row[0]).lower()
+        pair_set = strut_pairs if name.startswith("strut") else leading_edge_pairs
+        for id1, id2 in zip(section[:-1], section[1:]):
+            pair_set.add(normalized_pair(id1, id2))
+
+    for row in cfg.get("leading_edge_tubes", {}).get("data", []):
+        leading_edge_pairs.add(normalized_pair(row[1], row[2]))
+
+    connectivity: dict[str, list[tuple[int, int]]] = {}
+
+    for id1, id2 in kite_connectivity_arr[:n_wing_connections]:
+        pair = normalized_pair(id1, id2)
+        if pair in leading_edge_pairs:
+            group = "leading edge"
+        elif pair in strut_pairs:
+            group = "struts"
+        else:
+            group = "wing"
+        add_segment(connectivity, group, int(id1), int(id2))
+
+    for id1, id2 in bridle_connectivity_arr:
+        add_segment(connectivity, "bridles", int(id1), int(id2))
+    add_pulley_features(
+        connectivity, cfg.get("bridle_connections", {}).get("data", []), index_offset=0
+    )
 
     return connectivity
 
@@ -221,6 +348,9 @@ def psm_connectivity_by_group(cfg: dict) -> dict[str, list[tuple[int, int]]]:
         ids = [int(value) - 1 for value in row[1:]]
         for id1, id2 in zip(ids[:-1], ids[1:]):
             add_segment(connectivity, "bridles", id1, id2)
+    add_pulley_features(
+        connectivity, cfg.get("bridle_connections", {}).get("data", []), index_offset=-1
+    )
 
     return connectivity
 
@@ -273,13 +403,35 @@ def plot_connectivity(
     coords: np.ndarray,
     connectivity: dict[str, list[tuple[int, int]]],
 ) -> None:
-    plot_order = ["leading edge", "struts", "trailing edge", "diagonals", "bridles"]
+    plot_order = [
+        "trailing edge",
+        "diagonals",
+        "wing",
+        "bridles",
+        "pulley lines",
+        "struts",
+        "leading edge",
+    ]
+    plot_order.extend(
+        group
+        for group in connectivity
+        if group not in plot_order and not group.startswith("__")
+    )
     for group in plot_order:
         segments = connectivity.get(group, [])
         if not segments:
             continue
-        lw = LINEWIDTH_BRIDLE if group == "bridles" else LINEWIDTH_WING
-        alpha = 0.72 if group == "bridles" else 0.95
+        if group == "bridles":
+            lw = LINEWIDTH_BRIDLE
+        elif group == "pulley lines":
+            lw = LINEWIDTH_PULLEY
+        elif group == "leading edge":
+            lw = LINEWIDTH_LE
+        elif group == "struts":
+            lw = LINEWIDTH_STRUT
+        else:
+            lw = LINEWIDTH_WING
+        alpha = 1 if group == "bridles" else 1
         for id1, id2 in segments:
             if not segment_is_valid(coords, id1, id2):
                 continue
@@ -289,14 +441,23 @@ def plot_connectivity(
                 [p1[0], p2[0]],
                 [p1[1], p2[1]],
                 [p1[2], p2[2]],
-                color=COLORS[group],
+                color=COLORS.get(group, COLORS["wing"]),
                 lw=lw,
                 alpha=alpha,
                 zorder=2,
             )
 
 
-def plot_nodes(ax, coords: np.ndarray, fixed_nodes: list[int], fixed_label_offset: int):
+def pulley_node_indices(connectivity: dict[str, list[tuple[int, int]]]) -> list[int]:
+    return sorted({idx for idx, _ in connectivity.get("__pulley_nodes__", [])})
+
+
+def plot_nodes(
+    ax,
+    coords: np.ndarray,
+    fixed_nodes: list[int],
+    pulley_nodes: list[int],
+):
     pts = valid_points(coords)
     if len(pts):
         ax.scatter(
@@ -305,9 +466,26 @@ def plot_nodes(ax, coords: np.ndarray, fixed_nodes: list[int], fixed_label_offse
             pts[:, 2],
             s=NODE_SIZE,
             color=COLORS["nodes"],
-            alpha=0.45,
+            alpha=1,
             depthshade=False,
             zorder=3,
+        )
+
+    pulley = [
+        idx
+        for idx in pulley_nodes
+        if 0 <= idx < len(coords) and np.isfinite(coords[idx]).all()
+    ]
+    if pulley:
+        pulley_pts = coords[pulley]
+        ax.scatter(
+            pulley_pts[:, 0],
+            pulley_pts[:, 1],
+            pulley_pts[:, 2],
+            s=PULLEY_NODE_SIZE,
+            color=COLORS["pulley nodes"],
+            depthshade=False,
+            zorder=12,
         )
 
     fixed = [
@@ -319,42 +497,32 @@ def plot_nodes(ax, coords: np.ndarray, fixed_nodes: list[int], fixed_label_offse
         return
 
     fixed_pts = coords[fixed]
-    ax.scatter(
-        fixed_pts[:, 0],
-        fixed_pts[:, 1],
-        fixed_pts[:, 2],
-        s=FIXED_NODE_SIZE,
-        color=COLORS["fixed"],
-        marker="^",
-        edgecolor="black",
-        linewidth=0.35,
-        depthshade=False,
-        zorder=5,
-    )
-
-    for idx, coord in zip(fixed, fixed_pts):
-        ax.text(
-            coord[0],
-            coord[1],
-            coord[2],
-            str(idx + fixed_label_offset),
-            color=COLORS["fixed"],
-            fontsize=FIXED_NODE_LABEL_SIZE,
-            zorder=6,
+    if len(fixed_pts) >= 2:
+        fixed_pts = fixed_pts[np.argsort(fixed_pts[:, 1])]
+        ax.plot(
+            fixed_pts[:, 0],
+            fixed_pts[:, 1],
+            fixed_pts[:, 2],
+            color=COLORS["bar"],
+            lw=LINEWIDTH_BAR,
+            zorder=20,
+        )
+        bar_endpoints = fixed_pts[[0, -1]]
+        ax.scatter(
+            bar_endpoints[:, 0],
+            bar_endpoints[:, 1],
+            bar_endpoints[:, 2],
+            s=FIXED_NODE_SIZE,
+            color="black",
+            depthshade=False,
+            zorder=30,
         )
 
 
 def clean_3d_axis(ax) -> None:
+    ax.computed_zorder = False
     ax.grid(False)
-    for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
-        axis.pane.set_facecolor((1.0, 1.0, 1.0, 0.0))
-        axis.pane.set_edgecolor((1.0, 1.0, 1.0, 0.0))
-        axis._axinfo["grid"]["linewidth"] = 0
-
-    ax.tick_params(axis="both", labelsize=7, pad=0)
-    ax.set_xlabel("x [m]", fontsize=AXIS_LABEL_SIZE, labelpad=-2)
-    ax.set_ylabel("y [m]", fontsize=AXIS_LABEL_SIZE, labelpad=-2)
-    ax.set_zlabel("z [m]", fontsize=AXIS_LABEL_SIZE, labelpad=-2)
+    ax.set_axis_off()
     ax.view_init(elev=VIEW_ELEVATION, azim=VIEW_AZIMUTH)
     ax.invert_zaxis()
 
@@ -365,11 +533,9 @@ def draw_model(
     coords: np.ndarray,
     connectivity: dict[str, list[tuple[int, int]]],
     fixed_nodes: list[int],
-    *,
-    fixed_label_offset: int,
 ) -> None:
     plot_connectivity(ax, coords, connectivity)
-    plot_nodes(ax, coords, fixed_nodes, fixed_label_offset=fixed_label_offset)
+    plot_nodes(ax, coords, fixed_nodes, pulley_node_indices(connectivity))
     set_equal_3d_limits(ax, coords)
     clean_3d_axis(ax)
     ax.set_title(title, fontsize=TITLE_SIZE)
@@ -377,43 +543,79 @@ def draw_model(
 
 def legend_handles() -> list[Line2D]:
     return [
-        Line2D([0], [0], color=COLORS["leading edge"], lw=LINEWIDTH_WING, label="LE"),
-        Line2D([0], [0], color=COLORS["struts"], lw=LINEWIDTH_WING, label="Struts"),
-        Line2D([0], [0], color=COLORS["trailing edge"], lw=LINEWIDTH_WING, label="TE"),
+        Line2D([0], [0], color=COLORS["leading edge"], lw=LINEWIDTH_LE, label="LE"),
+        Line2D([0], [0], color=COLORS["struts"], lw=LINEWIDTH_STRUT, label="Struts"),
         Line2D(
-            [0], [0], color=COLORS["diagonals"], lw=LINEWIDTH_WING, label="Diagonals"
+            [0], [0], color=COLORS["wing"], lw=LINEWIDTH_WING, label="Wing elements"
         ),
-        Line2D([0], [0], color=COLORS["bridles"], lw=LINEWIDTH_BRIDLE, label="Bridles"),
         Line2D(
             [0],
             [0],
-            marker="^",
+            color=COLORS["bridles"],
+            lw=LINEWIDTH_BRIDLE,
+            label="Bridle elements",
+        ),
+        Line2D(
+            [0],
+            [0],
+            color=COLORS["pulley lines"],
+            lw=LINEWIDTH_PULLEY,
+            label="Pulley lines",
+        ),
+        Line2D([0], [0], color=COLORS["bar"], lw=LINEWIDTH_BAR, label="bar"),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
             color="none",
-            markerfacecolor=COLORS["fixed"],
+            markerfacecolor=COLORS["nodes"],
+            markeredgecolor=COLORS["nodes"],
+            markersize=4,
+            label="Particles",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            color="none",
+            markerfacecolor=COLORS["pulley nodes"],
+            markeredgecolor=COLORS["pulley nodes"],
+            markersize=5,
+            label="Pulley nodes",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            color="none",
+            markerfacecolor="black",
             markeredgecolor="black",
-            markersize=6,
-            label="Fixed nodes",
+            markersize=5,
+            label="Fixed particles",
         ),
     ]
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
+def psm_coords_to_fem_z_convention(coords: np.ndarray) -> np.ndarray:
+    coords = coords.copy()
+    coords[:, 2] *= -1.0
+    return coords
 
 
-def main(show: bool = SHOW) -> None:
-    psm_cfg = load_yaml(PSM_GEOMETRY_PATH)
-    fem_cfg = load_yaml(FEM_GEOMETRY_PATH)
-
-    psm_coords, psm_fixed_nodes = load_psm_initial_coords(psm_cfg)
-    fem_coords = load_fem_initial_coords(fem_cfg)
-
-    # PSM uses negative z as the downward hanging direction. FEM uses positive z.
-    psm_coords = psm_coords.copy()
-    psm_coords[:, 2] *= -1.0
-    fem_coords = hide_nodes(fem_coords, FEM_HIDDEN_NODES)
-
+def save_comparison_figure(
+    *,
+    psm_title: str,
+    fem_title: str,
+    psm_coords: np.ndarray,
+    fem_coords: np.ndarray,
+    psm_connectivity: dict[str, list[tuple[int, int]]],
+    fem_connectivity: dict[str, list[tuple[int, int]]],
+    psm_fixed_nodes: list[int],
+    fem_fixed_nodes: list[int],
+    output_pdf: Path,
+    output_svg: Path,
+    show: bool,
+) -> None:
     fig = plt.figure(figsize=FIGSIZE)
     axes = [
         fig.add_subplot(1, 2, 1, projection="3d"),
@@ -422,19 +624,17 @@ def main(show: bool = SHOW) -> None:
 
     draw_model(
         axes[0],
-        PSM_TITLE,
+        psm_title,
         psm_coords,
-        psm_connectivity_by_group(psm_cfg),
+        psm_connectivity,
         psm_fixed_nodes,
-        fixed_label_offset=1,
     )
     draw_model(
         axes[1],
-        FEM_TITLE,
+        fem_title,
         fem_coords,
-        fem_connectivity_by_group(fem_cfg),
-        FEM_FIXED_NODES,
-        fixed_label_offset=0,
+        fem_connectivity,
+        fem_fixed_nodes,
     )
 
     fig.legend(
@@ -447,14 +647,63 @@ def main(show: bool = SHOW) -> None:
     plt.tight_layout(rect=[0, 0.08, 1, 1])
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTPUT_PDF, bbox_inches="tight")
-    fig.savefig(OUTPUT_SVG, bbox_inches="tight")
-    print(f"[plot_initial_fem_psm] wrote {OUTPUT_PDF}")
-    print(f"[plot_initial_fem_psm] wrote {OUTPUT_SVG}")
+    fig.savefig(output_pdf, bbox_inches="tight")
+    fig.savefig(output_svg, bbox_inches="tight")
+    print(f"[plot_initial_fem_psm] wrote {output_pdf}")
+    print(f"[plot_initial_fem_psm] wrote {output_svg}")
 
     if show:
         plt.show()
     plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+
+def main(show: bool = SHOW) -> None:
+    psm_cfg = load_yaml(PSM_GEOMETRY_PATH)
+    fem_cfg = load_yaml(FEM_GEOMETRY_PATH)
+
+    psm_coords, psm_fixed_nodes = load_psm_initial_coords(psm_cfg)
+    psm_unrelaxed_coords, psm_unrelaxed_fixed_nodes = load_psm_unrelaxed_coords(psm_cfg)
+    fem_coords = load_fem_initial_coords(fem_cfg)
+
+    # PSM uses negative z as the downward hanging direction. FEM uses positive z.
+    psm_coords = psm_coords_to_fem_z_convention(psm_coords)
+    psm_unrelaxed_coords = psm_coords_to_fem_z_convention(psm_unrelaxed_coords)
+    fem_coords = hide_nodes(fem_coords, FEM_HIDDEN_NODES)
+
+    psm_connectivity = psm_connectivity_by_group(psm_cfg)
+    fem_connectivity = fem_connectivity_by_group(fem_cfg)
+
+    save_comparison_figure(
+        psm_title=PSM_TITLE,
+        fem_title=FEM_TITLE,
+        psm_coords=psm_coords,
+        fem_coords=fem_coords,
+        psm_connectivity=psm_connectivity,
+        fem_connectivity=fem_connectivity,
+        psm_fixed_nodes=psm_fixed_nodes,
+        fem_fixed_nodes=FEM_FIXED_NODES,
+        output_pdf=OUTPUT_PDF,
+        output_svg=OUTPUT_SVG,
+        show=show,
+    )
+    save_comparison_figure(
+        psm_title=PSM_UNRELAXED_TITLE,
+        fem_title=FEM_TITLE,
+        psm_coords=psm_unrelaxed_coords,
+        fem_coords=fem_coords,
+        psm_connectivity=psm_connectivity,
+        fem_connectivity=fem_connectivity,
+        psm_fixed_nodes=psm_unrelaxed_fixed_nodes,
+        fem_fixed_nodes=FEM_FIXED_NODES,
+        output_pdf=OUTPUT_UNRELAXED_PDF,
+        output_svg=OUTPUT_UNRELAXED_SVG,
+        show=show,
+    )
 
 
 if __name__ == "__main__":

@@ -30,7 +30,6 @@ if os.path.isdir(LOCAL_KITE_FEM_SRC) and LOCAL_KITE_FEM_SRC not in sys.path:
 
 from kite_fem.FEMStructure import FEM_structure
 
-
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 BEAM_LENGTH = 1.0
 N_ELEMENTS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 50]
@@ -69,6 +68,11 @@ def load_plot_styling():
 
 style = load_plot_styling()
 style.set_plot_style()
+
+AXIS_LABEL_FONTSIZE = 20
+TICK_FONTSIZE = 20
+LEGEND_FONTSIZE = 16
+LEGEND_TITLE_FONTSIZE = 16
 
 
 def load_measured_csv(filename: str) -> tuple[np.ndarray, np.ndarray]:
@@ -214,27 +218,19 @@ def format_axes(ax, quantity: str):
     y_format = "%.0f" if quantity == "bending" else "%.4f"
     ax.yaxis.set_major_formatter(FormatStrFormatter(y_format))
     ax.grid(True, which="both", color="grey", alpha=0.35)
-    ax.tick_params(labelsize=10)
+    ax.tick_params(labelsize=TICK_FONTSIZE)
 
 
-def case_legend_title(
-    case: dict, quantity: str, data: dict, subfigure_label: str
-) -> str:
+def case_legend_title(case: dict) -> str:
     d_mm = int(round(case["diameter"] * 1000))
     p = case["pressure"]
-    loads = data["loads"]
-    load_label = (
-        rf"$F={np.min(loads):.1f}\mathrm{{-}}{np.max(loads):.1f}\,$N"
-        if quantity == "bending"
-        else rf"$M={np.min(loads):.1f}\mathrm{{-}}{np.max(loads):.1f}\,$Nm"
-    )
-    return rf"{subfigure_label} $d={d_mm}\,$mm, $p={p}\,$bar, {load_label}"
+    return rf"$d={d_mm}\,$mm, $p={p}\,$bar"
 
 
 def plot_quantity_results(results: dict, quantity: str):
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8), sharex=True)
 
-    for ax, case, subfigure_label in zip(axes, CASES, ["(a)", "(b)"]):
+    for ax, case in zip(axes, CASES):
         data = results[case_label(case)][quantity]
         x = data["n_elements"]
         y_mean = data["mean"]
@@ -269,17 +265,17 @@ def plot_quantity_results(results: dict, quantity: str):
                 marker=case["marker"],
                 s=46,
                 linewidths=1.2,
-                label="Partial convergence",
+                label="_nolegend_",
             )
 
-        ax.set_ylabel(r"Relative error ($\%$)")
-        ax.set_xlabel("Number of elements")
+        ax.set_ylabel(r"Relative error ($\%$)", fontsize=AXIS_LABEL_FONTSIZE)
+        ax.set_xlabel("Number of elements", fontsize=AXIS_LABEL_FONTSIZE)
         format_axes(ax, quantity)
         ax.legend(
-            fontsize=8,
-            loc="best",
-            title=case_legend_title(case, quantity, data, subfigure_label),
-            title_fontsize=8,
+            fontsize=LEGEND_FONTSIZE,
+            loc="upper right",
+            title=case_legend_title(case),
+            title_fontsize=LEGEND_TITLE_FONTSIZE,
         )
 
     quantity_title = "Bending" if quantity == "bending" else "Torsion"

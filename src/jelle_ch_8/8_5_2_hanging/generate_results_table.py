@@ -21,6 +21,33 @@ import yaml
 
 
 # ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+
+# Base directories
+SCRIPT_DIR = Path(__file__).resolve().parent
+DATA_DIR = SCRIPT_DIR / "data"
+PROCESSED_DATA_DIR = SCRIPT_DIR / "processed_data"
+RESULTS_DIR = SCRIPT_DIR / "results"
+
+# Input files
+FEM_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_fem.yaml"
+VALIDATION_DATA_PATH = DATA_DIR / "validation_data.csv"
+FEM_RESULTS_DIR = PROCESSED_DATA_DIR / "fem_results"
+FEM_TIMING_CSV_PATH = FEM_RESULTS_DIR / "timing.csv"
+
+# Optional fallback input copied into DATA_DIR when validation_data.csv is absent.
+SOURCE_VALIDATION_DATA_PATH = (
+    Path("/home/jellepoland/ownCloud/phd/code/kite_fem/examples/validation")
+    / "validation_data.csv"
+)
+
+# Output files
+MODEL_RESULTS_CSV_PATH = RESULTS_DIR / "fem_model_results.csv"
+LATEX_TABLE_PATH = RESULTS_DIR / "fem_results_table.tex"
+
+
+# ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
 
@@ -36,26 +63,6 @@ TABLE_CAPTION = (
     "static load cases, including computational times."
 )
 TABLE_LABEL = "tab:results"
-
-
-# ---------------------------------------------------------------------------
-# Paths
-# ---------------------------------------------------------------------------
-
-SCRIPT_DIR = Path(__file__).resolve().parent
-DATA_DIR = SCRIPT_DIR / "data"
-RESULTS_DIR = SCRIPT_DIR / "results"
-FEM_RESULTS_DIR = SCRIPT_DIR / "processed_data" / "fem_results"
-
-FEM_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_fem.yaml"
-VALIDATION_DATA_PATH = DATA_DIR / "validation_data.csv"
-SOURCE_VALIDATION_DATA_PATH = (
-    Path("/home/jellepoland/ownCloud/phd/code/kite_fem/examples/validation")
-    / "validation_data.csv"
-)
-
-MODEL_RESULTS_CSV = RESULTS_DIR / "fem_model_results.csv"
-LATEX_TABLE_PATH = RESULTS_DIR / "fem_results_table.tex"
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +179,7 @@ def write_model_results_csv(model_lengths: np.ndarray):
         "LcsTL",
         "LcsTR",
     ]
-    with MODEL_RESULTS_CSV.open("w", newline="", encoding="utf-8") as f:
+    with MODEL_RESULTS_CSV_PATH.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(header)
         for load_case, values in zip(LOAD_CASES, model_lengths):
@@ -281,12 +288,12 @@ def main():
 
     write_model_results_csv(model_lengths)
     metrics = aggregate_errors(model_lengths, validation_lengths)
-    timing_minutes = load_timing_minutes(FEM_RESULTS_DIR / "timing.csv", LOAD_CASES)
+    timing_minutes = load_timing_minutes(FEM_TIMING_CSV_PATH, LOAD_CASES)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     LATEX_TABLE_PATH.write_text(make_latex_table(metrics, timing_minutes), encoding="utf-8")
 
-    print(f"[generate_results_table] wrote {MODEL_RESULTS_CSV}")
+    print(f"[generate_results_table] wrote {MODEL_RESULTS_CSV_PATH}")
     print(f"[generate_results_table] wrote {LATEX_TABLE_PATH}")
 
 

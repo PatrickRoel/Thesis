@@ -17,12 +17,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import yaml
 
-
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
 
-MODEL = "psm"  # "psm" or "fem"
+MODEL = "fem"  # "psm" or "fem"
 LOAD_CASE = 3
 SHOW = True
 
@@ -44,7 +43,8 @@ PROCESSED_DATA_DIR = SCRIPT_DIR / "processed_data"
 RESULTS_DIR = SCRIPT_DIR / "results"
 
 YAML_PATHS = {
-    "psm": DATA_DIR / "struc_geometry_hanging_test_psm.yaml",
+    # "psm": DATA_DIR / "struc_geometry_hanging_test_psm.yaml",
+    "psm": DATA_DIR / "struc_geometry_hanging_test_psm_18_05_2026.yaml",
     "fem": DATA_DIR / "struc_geometry_hanging_test_fem.yaml",
 }
 RESULT_DIRS = {

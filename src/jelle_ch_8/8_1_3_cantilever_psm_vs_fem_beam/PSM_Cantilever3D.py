@@ -5,7 +5,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-
 script_dir = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.abspath(os.path.join(script_dir, "..", ".."))
 if repo_root not in sys.path:
@@ -21,7 +20,7 @@ REL_TOL = 1e-5  # [-] relative error tolerance iterative solver
 MAX_ITER = 1e5  # [-] maximum number of iterations
 
 # Cantilever parameters
-P = 1  # [N] force applied at the end of the cantilever
+P = 4  # [N] force applied at the end of the cantilever
 EI = 100  # [N*m^2] bending stiffness of the cantilever
 L = 5  # [m] length of the cantilever
 L_SIDE = 1  # [m] length of the square side
@@ -229,7 +228,7 @@ def format_3d_axes(ax, params):
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
     ax.set_zlabel("Z")
-    ax.view_init(elev=20, azim=-55)
+    ax.view_init(elev=30, azim=-20)
 
 
 def plot_cantilever(result, output_path):

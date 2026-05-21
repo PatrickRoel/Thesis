@@ -47,7 +47,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRIPT_DIR / "data"
 RESULTS_DIR = SCRIPT_DIR / "processed_data" / "psm_results"
 
-STRUC_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_psm.yaml"
+STRUC_GEOMETRY_PATH = DATA_DIR / "struc_geometry_hanging_test_psm_18_05_2026.yaml"
 
 # ---------------------------------------------------------------------------
 # Settings
@@ -62,7 +62,7 @@ PSS_MAX_ITER = 500
 
 # Kinetic-damping convergence criterion:
 # mean of the last SETTLE_WINDOW kinetic-energy values must be <= CONVERGENCE_TOL.
-CONVERGENCE_TOL = 1e-5  # 5e-4 is nicer
+CONVERGENCE_TOL = 1e-6
 SETTLE_WINDOW = 10
 SYMMETRY_TOL = 1e-5
 

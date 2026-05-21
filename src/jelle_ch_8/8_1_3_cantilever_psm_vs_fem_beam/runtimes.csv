@@ -1,0 +1,11 @@
+solver,stiffness_model,segments,nodes,dof,output_file,n_load_cases,runtime_seconds
+PSM,3d_scaling,1,8,12,PSM2D.csv,9,14.867492428000332
+PSM,3d_scaling,3,16,36,PSM2D.csv,9,40.09483467099926
+PSM,3d_scaling,5,24,60,PSM2D.csv,9,61.7760897499993
+PSM,2d_stiffness,1,8,12,PSM2D_stiffness.csv,9,16.934861206998903
+PSM,2d_stiffness,3,16,36,PSM2D_stiffness.csv,9,40.22778871000082
+PSM,2d_stiffness,5,24,60,PSM2D_stiffness.csv,9,63.931398742000965
+FEM,,1,2,6,FEM_timoshenko2node.csv,9,0.3483675050010788
+FEM,,3,4,18,FEM_timoshenko4node.csv,9,1.195157627998924
+FEM,,5,6,30,FEM_timoshenko6node.csv,9,1.393655988998944
+FEM,,8,9,48,FEM_timoshenko9node.csv,9,1.4201748870000301

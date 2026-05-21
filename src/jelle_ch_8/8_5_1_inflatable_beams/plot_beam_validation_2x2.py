@@ -25,7 +25,6 @@ if os.path.isdir(LOCAL_KITE_FEM_SRC) and LOCAL_KITE_FEM_SRC not in sys.path:
 
 from kite_fem.FEMStructure import FEM_structure
 
-
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -48,6 +47,11 @@ BREUKELS_COLOR = "#0072B2"
 MEASUREMENT_COLOR = "#D55E00"
 FEM_COLOR = "black"
 FEM_MARKER = "x"
+AXIS_LABEL_FONTSIZE = 20
+TICK_FONTSIZE = 20
+LEGEND_FONTSIZE = 16
+LEGEND_TITLE_FONTSIZE = 16
+COLLAPSE_LABEL_FONTSIZE = 18
 
 # Breukels constants
 C1, C2, C3, C4 = 6582.82, -272.43, 40852.38, 14.31
@@ -160,18 +164,6 @@ def solve_torsion(beam: FEM_structure, tip_moment: float) -> float:
     return rotation_deg
 
 
-def bending_loads_to_collapse(p: float, r: float) -> np.ndarray:
-    """Load points spanning the Breukels bending curve up to collapse."""
-    max_force = float(F_beam(p, r, v_collapse(p, r) * 0.995))
-    return np.linspace(max_force / 12, max_force, 12)
-
-
-def torsion_loads_to_90deg(p: float, r: float) -> np.ndarray:
-    """Moment points spanning the torsion curve up to 90 deg."""
-    max_moment = float(torsion(p, r, 90.0))
-    return np.linspace(max_moment / 12, max_moment, 12)
-
-
 def set_dynamic_limits(ax, x_values, y_values, x_origin=True, y_origin=True):
     """Set padded axis limits from finite data values."""
     x_values = np.asarray(x_values, dtype=float)
@@ -186,6 +178,33 @@ def set_dynamic_limits(ax, x_values, y_values, x_origin=True, y_origin=True):
 
     ax.set_xlim(0 if x_origin else float(np.min(x_values)) - x_pad, x_max + x_pad)
     ax.set_ylim(0 if y_origin else float(np.min(y_values)) - y_pad, y_max + y_pad)
+
+
+def add_collapse_zone(ax, collapse_deflection_mm: float):
+    """Shade the post-collapse bending regime."""
+    x_min, x_max = ax.get_xlim()
+    y_min, y_max = ax.get_ylim()
+    if collapse_deflection_mm >= x_max:
+        return
+
+    ax.axvspan(
+        collapse_deflection_mm,
+        x_max,
+        color="0.85",
+        alpha=0.75,
+        zorder=0,
+        linewidth=0,
+    )
+    ax.text(
+        0.51 * (collapse_deflection_mm + x_max),
+        y_min + 0.8 * (y_max - y_min),
+        "collapsed",
+        color="0.25",
+        fontsize=COLLAPSE_LABEL_FONTSIZE,
+        ha="center",
+        va="center",
+        rotation=90,
+    )
 
 
 def plot_case(ax_bending, ax_torsion, case: dict):
@@ -208,7 +227,9 @@ def plot_case(ax_bending, ax_torsion, case: dict):
 
     beam = make_beam(d, p)
 
-    bend_forces = bending_loads_to_collapse(p, r)
+    # Use the digitized measured load levels so each FEM marker can be
+    # compared directly with the corresponding measured response.
+    bend_forces = measured_bending_y
     deflection_points = []
     force_points = []
     collapse_deflections = []
@@ -222,7 +243,7 @@ def plot_case(ax_bending, ax_torsion, case: dict):
             deflection_points.append(deflection)
             force_points.append(force)
 
-    torsion_moments = torsion_loads_to_90deg(p, r)
+    torsion_moments = measured_torsion_y
     rotation_points = [solve_torsion(beam, moment) for moment in torsion_moments]
 
     ax_bending.plot(
@@ -230,7 +251,7 @@ def plot_case(ax_bending, ax_torsion, case: dict):
         F_line,
         color=BREUKELS_COLOR,
         linewidth=1.6,
-        label="Breukels polynomial",
+        label="Polynomial",
     )
     fem_deflections = np.concatenate(
         [np.asarray(deflection_points), np.asarray(collapse_deflections)]
@@ -263,7 +284,7 @@ def plot_case(ax_bending, ax_torsion, case: dict):
         T_line,
         color=BREUKELS_COLOR,
         linewidth=1.6,
-        label="Breukels polynomial",
+        label="Polynomial",
     )
     ax_torsion.scatter(
         rotation_points,
@@ -287,7 +308,7 @@ def plot_case(ax_bending, ax_torsion, case: dict):
         label="Measured",
     )
 
-    legend_title = rf"{case['sub']} $d={d_mm}\,$mm, $p={p}\,$bar"
+    column_title = rf"$d={d_mm}\,$mm, $p={p}\,$bar"
 
     all_deflections = np.concatenate(
         [
@@ -301,38 +322,43 @@ def plot_case(ax_bending, ax_torsion, case: dict):
         [F_line, force_points, collapse_forces, measured_bending_y]
     )
     set_dynamic_limits(ax_bending, all_deflections, all_forces)
+    add_collapse_zone(ax_bending, v_col * 1000)
     set_dynamic_limits(
         ax_torsion,
         np.concatenate([phi_line, rotation_points, measured_torsion_x]),
         np.concatenate([T_line, torsion_moments, measured_torsion_y]),
     )
-    return legend_title
+    return column_title
 
 
 fig, axes = plt.subplots(2, 2, figsize=(9, 7), sharex=False, sharey=False)
 
-legend_titles = []
+column_titles = []
 for column, case in enumerate(CASES):
-    legend_titles.append(plot_case(axes[0, column], axes[1, column], case))
+    column_titles.append(plot_case(axes[0, column], axes[1, column], case))
+    axes[0, column].set_title(
+        column_titles[-1],
+        fontsize=AXIS_LABEL_FONTSIZE,
+        pad=10,
+    )
 
 for ax in axes[0, :]:
-    ax.set_xlabel(r"Tip deflection $\delta_\mathrm{tip}$ (mm)")
-    ax.set_ylabel(r"Tip force $F_\mathrm{tip}$ (N)")
+    ax.set_xlabel(
+        r"$\delta_\mathrm{tip}$ (mm)",
+        fontsize=AXIS_LABEL_FONTSIZE,
+    )
+    ax.set_ylabel(r"$P$ (N)", fontsize=AXIS_LABEL_FONTSIZE)
 
 for ax in axes[1, :]:
-    ax.set_xlabel(r"Tip rotation $\varphi_\mathrm{tip}$ (deg)")
-    ax.set_ylabel(r"Tip moment $M_\mathrm{tip}$ (Nm)")
+    ax.set_xlabel(
+        r"$\varphi_\mathrm{tip}$ (deg)",
+        fontsize=AXIS_LABEL_FONTSIZE,
+    )
+    ax.set_ylabel(r"$T$ (Nm)", fontsize=AXIS_LABEL_FONTSIZE)
 
 for i, ax in enumerate(axes.flat):
     ax.grid(True, color="grey", alpha=0.45)
-    legend_title = legend_titles[i % len(CASES)]
-    ax.legend(
-        fontsize=8,
-        loc="best",
-        title=legend_title,
-        title_fontsize=8,
-    )
-    ax.tick_params(labelsize=10)
+    ax.tick_params(labelsize=TICK_FONTSIZE)
 
     if i == 2:
         ax.set_xlim(0, 80)
@@ -340,6 +366,11 @@ for i, ax in enumerate(axes.flat):
     elif i == 3:
         ax.set_xlim(0, 50)
         ax.set_ylim(0, 80)
+
+axes[1, 1].legend(
+    fontsize=LEGEND_FONTSIZE,
+    loc="lower right",
+)
 
 fig.tight_layout()
 out = os.path.join(SCRIPT_DIR, "beam_validation_2x2.pdf")

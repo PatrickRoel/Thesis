@@ -38,6 +38,10 @@ TABLE_CAPTION = (
     "Absolute and percentage errors of characteristic lengths for the selected "
     "static load cases, including computational times."
 )
+TABLE_V2_CAPTION = (
+    "Absolute values and percentage errors of characteristic lengths for the "
+    "selected static load cases, including computational times."
+)
 TABLE_LABEL = "tab:results_8_5_2"
 
 
@@ -61,6 +65,7 @@ SOURCE_VALIDATION_DATA_PATH = (
 )
 
 LATEX_TABLE_PATH = RESULTS_DIR / "table_8_5_2.tex"
+LATEX_TABLE_V2_PATH = RESULTS_DIR / "table_8_5_2_v2.tex"
 VALUES_CSV_PATH = RESULTS_DIR / "table_8_5_2_values.csv"
 
 
@@ -239,6 +244,8 @@ def load_model_lengths(column: ResultColumn, strut_sections: list[list[int]]) ->
 def aggregate_errors(model_lengths: np.ndarray, validation_lengths: np.ndarray) -> dict:
     diff = model_lengths - validation_lengths
 
+    absolute_lengths = aggregate_lengths(model_lengths)
+
     trailing_edge_error = float(diff[:9].sum())
     span_error = float(diff[9])
     tip_center_error = float(diff[10:12].mean())
@@ -255,6 +262,7 @@ def aggregate_errors(model_lengths: np.ndarray, validation_lengths: np.ndarray) 
     )
 
     return {
+        **absolute_lengths,
         "trailing_edge_error": trailing_edge_error,
         "span_error": span_error,
         "tip_center_error": tip_center_error,
@@ -265,8 +273,19 @@ def aggregate_errors(model_lengths: np.ndarray, validation_lengths: np.ndarray) 
     }
 
 
+def aggregate_lengths(lengths: np.ndarray) -> dict:
+    return {
+        "trailing_edge_length": float(lengths[:9].sum()),
+        "span": float(lengths[9]),
+        "tip_center_length": float(lengths[10:12].mean()),
+    }
+
+
 def empty_metrics() -> dict:
     return {
+        "trailing_edge_length": np.nan,
+        "span": np.nan,
+        "tip_center_length": np.nan,
         "trailing_edge_error": np.nan,
         "span_error": np.nan,
         "tip_center_error": np.nan,
@@ -305,6 +324,14 @@ def latex_case_header_row(label: str, values: list[str]) -> str:
     for idx, value in enumerate(values):
         alignment = "c" if idx == len(values) - 1 else "c|"
         cells.append(rf"\multicolumn{{2}}{{{alignment}}}{{{value}}}")
+    return f"{label} & & " + " & ".join(cells) + r" \\"
+
+
+def latex_case_header_row_span(label: str, values: list[str], span: int) -> str:
+    cells = []
+    for idx, value in enumerate(values):
+        alignment = "c" if idx == len(values) - 1 else "c|"
+        cells.append(rf"\multicolumn{{{span}}}{{{alignment}}}{{{value}}}")
     return f"{label} & & " + " & ".join(cells) + r" \\"
 
 
@@ -403,6 +430,123 @@ def make_latex_table(
     return "\n".join(rows)
 
 
+def make_latex_table_v2(
+    columns: list[ResultColumn],
+    metrics_by_label: dict[str, dict],
+    timing_by_label: dict[str, float],
+    validation_lengths: np.ndarray,
+) -> str:
+    table_cols = "ll|" + "|".join("lll" for _ in FEM_CASES)
+    tip_load_labels = [
+        rf"${fmt_force(TIP_LOAD_KG_BY_FEM_CASE[case])}\,\unit{{N}}$"
+        for case in FEM_CASES
+    ]
+    model_labels = ["Photo", "FEM", "PSM"] * len(FEM_CASES)
+
+    column_by_case_model = {
+        (column.validation_case, column.model): column for column in columns
+    }
+
+    def case_triplets(metric_key: str, formatter=fmt) -> list[str]:
+        values = []
+        for case in FEM_CASES:
+            photo_metrics = aggregate_lengths(validation_lengths[case - 1])
+            fem_column = column_by_case_model[(case, "fem")]
+            pss_column = column_by_case_model[(case, "pss")]
+            values.extend(
+                [
+                    formatter(photo_metrics[metric_key]),
+                    formatter(metrics_by_label[fem_column.label][metric_key]),
+                    formatter(metrics_by_label[pss_column.label][metric_key]),
+                ]
+            )
+        return values
+
+    def timing_triplets() -> list[str]:
+        values = []
+        for case in FEM_CASES:
+            fem_column = column_by_case_model[(case, "fem")]
+            pss_column = column_by_case_model[(case, "pss")]
+            values.extend(
+                [
+                    "N/A",
+                    fmt(timing_by_label[fem_column.label], decimals=2),
+                    fmt(timing_by_label[pss_column.label], decimals=2),
+                ]
+            )
+        return values
+
+    def error_triplets(metric_key: str, formatter=fmt_signed) -> list[str]:
+        values = []
+        for case in FEM_CASES:
+            fem_column = column_by_case_model[(case, "fem")]
+            pss_column = column_by_case_model[(case, "pss")]
+            values.extend(
+                [
+                    "N/A",
+                    formatter(metrics_by_label[fem_column.label][metric_key]),
+                    formatter(metrics_by_label[pss_column.label][metric_key]),
+                ]
+            )
+        return values
+
+    rows = [
+        r"\begin{table}[ht!]",
+        r"\centering",
+        rf"\caption{{{TABLE_V2_CAPTION}}}",
+        rf"\label{{{TABLE_LABEL}}}",
+        rf"\begin{{tabular}}{{{table_cols}}}",
+        r"\hline",
+        latex_case_header_row_span(r"$F_\mathrm{tip}$", tip_load_labels, span=3),
+        latex_row("Model", "", model_labels) + r" \hline",
+        latex_row(
+            "Computational time",
+            r"{(}$\unit{min}${)}",
+            timing_triplets(),
+        ),
+        latex_row(
+            "Trailing-edge length",
+            r"{(}$\unit{m}${)}",
+            case_triplets("trailing_edge_length"),
+        ),
+        latex_row(
+            "Span",
+            r"{(}$\unit{m}${)}",
+            case_triplets("span"),
+        ),
+        latex_row(
+            "Tip-center length",
+            r"{(}$\unit{m}${)}",
+            case_triplets("tip_center_length"),
+        ),
+        latex_row(
+            "Trailing-edge error",
+            r"{(}$\unit{\%}${)}",
+            error_triplets("trailing_edge_percent"),
+        ),
+        latex_row(
+            "Span error",
+            r"{(}$\unit{\%}${)}",
+            error_triplets("span_percent"),
+        ),
+        latex_row(
+            "Tip-center error",
+            r"{(}$\unit{\%}${)}",
+            error_triplets("tip_center_percent"),
+        ),
+        latex_row(
+            "Average error",
+            r"{(}$\unit{\%}${)}",
+            error_triplets("average_percent", formatter=fmt),
+        )
+        + r" \hline",
+        r"\end{tabular}",
+        r"\end{table}",
+        "",
+    ]
+    return "\n".join(rows)
+
+
 def write_values_csv(
     columns: list[ResultColumn],
     model_lengths_by_label: dict[str, np.ndarray],
@@ -427,6 +571,9 @@ def write_values_csv(
         "b",
         "LcsTL",
         "LcsTR",
+        "trailing_edge_length_m",
+        "span_m",
+        "tip_center_length_m",
         "trailing_edge_error_m",
         "span_error_m",
         "tip_center_error_m",
@@ -451,6 +598,9 @@ def write_values_csv(
                     column.validation_case,
                     timing_by_label[label],
                     *model_lengths_by_label[label],
+                    metrics["trailing_edge_length"],
+                    metrics["span"],
+                    metrics["tip_center_length"],
                     metrics["trailing_edge_error"],
                     metrics["span_error"],
                     metrics["tip_center_error"],
@@ -506,9 +656,16 @@ def main() -> None:
         make_latex_table(columns, metrics_by_label, timing_by_label),
         encoding="utf-8",
     )
+    LATEX_TABLE_V2_PATH.write_text(
+        make_latex_table_v2(
+            columns, metrics_by_label, timing_by_label, validation_lengths
+        ),
+        encoding="utf-8",
+    )
     write_values_csv(columns, model_lengths_by_label, metrics_by_label, timing_by_label)
 
     print(f"[table_8_5_2] wrote {LATEX_TABLE_PATH}")
+    print(f"[table_8_5_2] wrote {LATEX_TABLE_V2_PATH}")
     print(f"[table_8_5_2] wrote {VALUES_CSV_PATH}")
 
 

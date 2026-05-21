@@ -73,9 +73,9 @@ VIEW_X_LIMITS = {
 }
 VIEW_Y_LIMIT = (-1, 4)
 VIEW_AXIS_LABELS = {
-    "top": ("y [m]", "x [m]"),
-    "side": ("x [m]", "z [m]"),
-    "front": ("y [m]", "z [m]"),
+    "top": ("y (m)", "x (m)"),
+    "side": ("x (m)", "z (m)"),
+    "front": ("y (m)", "z (m)"),
 }
 
 # Width ratios match x-range proportions: top/front = 9.5 units, side = 3.25 units
@@ -93,14 +93,14 @@ AXIS_ASPECT = "equal"
 AXIS_ADJUSTABLE = "box"
 GRID_COLOR = "0.88"
 GRID_LW = 0.5
-TICK_LABEL_SIZE = 8
-TITLE_FONT_SIZE = 11
-AXIS_LABEL_FONT_SIZE = 9
+TICK_LABEL_SIZE = 12
+TITLE_FONT_SIZE = 12
+AXIS_LABEL_FONT_SIZE = 12
 
 LEGEND_LOC = "upper center"
 LEGEND_NCOL = 4
 LEGEND_FRAMEON = False
-LEGEND_FONT_SIZE = 9
+LEGEND_FONT_SIZE = 12
 TIGHT_LAYOUT_RECT = [0, 0, 1, 0.97]
 SAVE_BBOX_INCHES = "tight"
 
@@ -511,7 +511,7 @@ def build_plot_rows() -> (
 
     rows = [
         {
-            "label": "Design Geometry",
+            "label": "Design geometry",
             "design": load_fem_coords(load_case=None),
             "measurements": None,
             "fem": None,
@@ -523,9 +523,19 @@ def build_plot_rows() -> (
         fem_coords = load_fem_coords(load_case)
         pss_coords, _ = load_pss_coords(load_case)
         measurements = load_aligned_measurements(load_case, fem_coords)
+        # tip 0 N 20 N 49 N
+        print(f"load_case {load_case}")
+        if load_case == 6:
+            load_case_label = r"$F_\mathrm{tip} = 0~\mathrm{N}$"
+        elif load_case == 9:
+            load_case_label = r"$F_\mathrm{tip} = 20~\mathrm{N}$"
+        elif load_case == 10:
+            load_case_label = r"$F_\mathrm{tip} = 49~\mathrm{N}$"
+        else:
+            load_case_label = f"Design geometry"
         rows.append(
             {
-                "label": f"Load case {load_case}",
+                "label": load_case_label,
                 "design": None,
                 "measurements": measurements,
                 "fem": fem_coords,
