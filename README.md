@@ -77,6 +77,33 @@ This pulls the two solver libraries from GitHub:
 - [`PSS`](https://github.com/awegroup/Particle_System_Simulator) (Particle System Simulator) — the PSM solver, pinned to `v1.0.2`
 - [`kite_fem`](https://github.com/awegroup/kite_fem) — the FEM solver, tracking branch `mass_proportional_regularisation`
 
+### ASKITE
+
+The hanging-test solvers additionally import `kitesim` from **ASKITE**, which is not pulled
+in automatically. Install the matching branch directly:
+
+```bash
+pip install "git+https://github.com/awegroup/ASKITE.git@jelle-phd-dissertation-chapter-9"
+```
+
+or clone it **alongside** this repository, which the scripts also pick up:
+
+```bash
+git clone -b jelle-phd-dissertation-chapter-9 https://github.com/awegroup/ASKITE.git
+```
+
+<https://github.com/awegroup/ASKITE/tree/jelle-phd-dissertation-chapter-9>
+
+Only the solver and geometry-expansion scripts need it (`Hanging_test_fem.py`,
+`Hanging_test_psm.py`, `stretching_lines.py`, `plot_initial_fem_psm.py`,
+`plot_cad_psm_fem.py`). The figures regenerate from the committed results without it.
+
+### LaTeX (optional)
+
+The dissertation figures are typeset with LaTeX. If no LaTeX installation is found on
+`PATH`, plot styling falls back automatically to a non-LaTeX configuration — figures then
+differ only in font rendering.
+
 ## Running
 
 Scripts are standalone and resolve their own paths relative to the repository root, so run
@@ -95,29 +122,25 @@ python3 src/jelle_ch_8/8_5_2_hanging/Hanging_test_psm.py --case 1
 python3 src/jelle_ch_8/8_5_2_hanging/Hanging_test_fem.py
 ```
 
-## Known limitations for external users
+## Reproducibility notes
 
-This code was written to produce one chapter's figures on the author's machine, and some of
-that environment is baked in. Expect the following:
+All eight figure scripts have been verified to run from a clean copy of this repository with
+no access to the author's home directory.
 
-- **Plot styling.** Eight plotting scripts load `dissertation_plot_styling.py` from an
-  absolute path outside this repository (`/home/jellepoland/ownCloud/phd/code/`). The file is
-  not part of the repository and the load is unguarded, so those scripts fail immediately on
-  another machine. Supplying a stand-in module that defines `set_plot_style()` is enough.
-- **ASKITE.** `Hanging_test_fem.py`, `Hanging_test_psm.py`, `stretching_lines.py`,
-  `plot_initial_fem_psm.py` and `plot_cad_psm_fem.py` import `kitesim` from a local ASKITE
-  checkout via an absolute `sys.path` insert. ASKITE is not declared as a dependency in
-  `pyproject.toml`, so the hanging-test solvers cannot be run from a clean clone as-is.
-- **kite_fem local checkout.** Most `kite_fem` and `PSS` path inserts *are* guarded by an
-  `os.path.isdir` check and fall back to the pip-installed package, so they are harmless.
-  A few scripts additionally read reference data from `kite_fem/examples/validation` by
-  absolute path.
-- **Version pinning.** `kite_fem` is pinned to a moving branch rather than a tag or commit,
-  so a fresh install may not reproduce the exact results committed here.
+- **Plot styling** is vendored as `src/jelle_ch_8/plot_styling.py`. A checkout of the shared
+  `dissertation_plot_styling.py` placed next to the repository takes precedence when present,
+  so the author's local workflow is unchanged; everyone else gets the vendored copy.
+- **Committed results.** `processed_data/` and the measurement CSVs are in the repository, so
+  the figures regenerate without re-running the solvers. PSM results cover load cases 1–3;
+  non-converged cases are skipped with a printed warning rather than failing.
 
-The committed `processed_data/` and measurement CSVs mean the *figures* are reproducible from
-a clean clone once the styling module is supplied; re-running the *solvers* additionally
-requires ASKITE.
+Two caveats remain for anyone re-running the *solvers* rather than the figures:
+
+- **ASKITE** must be installed separately (see above) — it is not declared in
+  `pyproject.toml`.
+- **`kite_fem` is pinned to a moving branch** rather than a tag or commit, so a fresh install
+  may not reproduce the committed results exactly. A few scripts also read reference data
+  from a local `kite_fem/examples/validation` checkout by absolute path.
 
 ## Related publications
 

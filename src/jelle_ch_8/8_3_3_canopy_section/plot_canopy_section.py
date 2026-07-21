@@ -19,9 +19,18 @@ from kite_fem.FEMStructure import FEM_structure
 
 
 def load_plot_styling():
-    import importlib.util
+    """Load the dissertation plot styling module.
 
-    style_path = "/home/jellepoland/ownCloud/phd/code/dissertation_plot_styling.py"
+    Uses the copy vendored in this repository. A checkout of the shared
+    ``dissertation_plot_styling.py`` next to the repository takes precedence
+    when present, so local edits to the shared file still apply.
+    """
+    import importlib.util
+    from pathlib import Path
+
+    shared = Path(__file__).resolve().parents[4] / "dissertation_plot_styling.py"
+    vendored = Path(__file__).resolve().parents[1] / "plot_styling.py"
+    style_path = shared if shared.is_file() else vendored
     spec = importlib.util.spec_from_file_location(
         "dissertation_plot_styling", style_path
     )

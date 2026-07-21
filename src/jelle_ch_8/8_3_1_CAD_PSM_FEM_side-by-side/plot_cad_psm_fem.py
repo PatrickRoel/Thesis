@@ -36,8 +36,14 @@ LEVEL_2_YAML_PATH = DATA_DIR / "struc_geometry_level_2_manual.yaml"
 OUTPUT_PDF = RESULTS_DIR / "plot_cad_psm_fem.pdf"
 OUTPUT_SVG = RESULTS_DIR / "plot_cad_psm_fem.svg"
 
-REFERENCE_STYLE_PATH = Path(
-    "/home/jellepoland/ownCloud/phd/code/dissertation_plot_styling.py"
+_SHARED_STYLE_PATH = (
+    Path(__file__).resolve().parents[4] / "dissertation_plot_styling.py"
+)
+_VENDORED_STYLE_PATH = Path(__file__).resolve().parents[1] / "plot_styling.py"
+# Prefer the shared checkout next to the repository when present, so local edits
+# to it still apply; otherwise fall back to the copy vendored in this repository.
+REFERENCE_STYLE_PATH = (
+    _SHARED_STYLE_PATH if _SHARED_STYLE_PATH.is_file() else _VENDORED_STYLE_PATH
 )
 USE_REFERENCE_PLOT_STYLE = True
 USE_GENERATED_LEVEL_2_GEOMETRY = True

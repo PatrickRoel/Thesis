@@ -12,7 +12,6 @@ from PIL import Image
 
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-STYLE_PATH = "/home/jellepoland/ownCloud/phd/code/dissertation_plot_styling.py"
 PSM_SEGMENTS = (3, 5)
 PSM_RESULT_FILES = (
     ("3D scaling", "PSM2D.csv", "-"),
@@ -26,8 +25,20 @@ FEM_RESULT_FILES = (
 
 
 def load_plot_styling():
+    """Load the dissertation plot styling module.
+
+    Uses the copy vendored in this repository. A checkout of the shared
+    ``dissertation_plot_styling.py`` next to the repository takes precedence
+    when present, so local edits to the shared file still apply.
+    """
+    import importlib.util
+    from pathlib import Path
+
+    shared = Path(__file__).resolve().parents[4] / "dissertation_plot_styling.py"
+    vendored = Path(__file__).resolve().parents[1] / "plot_styling.py"
+    style_path = shared if shared.is_file() else vendored
     spec = importlib.util.spec_from_file_location(
-        "dissertation_plot_styling", STYLE_PATH
+        "dissertation_plot_styling", style_path
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
